@@ -1,10 +1,13 @@
 // Voorlezen van een fiche. Twee bronnen: ingesproken audio uit het reisbestand (`audio`, speelt door met het scherm uit
 // en is bedienbaar vanaf het vergrendelscherm), of anders de Nederlandse stem van de telefoon zelf (Web Speech API).
 
+import { sentences } from './text.js';
+
 const synth = window.speechSynthesis;
 const player = new Audio();
 let now = null;        // { id, title, kind: 'audio' | 'stem', paused }
 let run = 0;           // telt op bij elke start of stop, zodat late events van een vorige lezing niets meer doen
+let queue = [];        // vasthouden: anders ruimt Chrome wachtende stukken op en komt het einde nooit binnen
 let onChange = () => {};
 const set = (state) => { now = state; onChange(now); };
 
@@ -15,6 +18,7 @@ export function stop() {
   run++;
   player.pause(); player.removeAttribute('src'); player.load();
   if (synth) synth.cancel();
+  queue = [];
   if ('mediaSession' in navigator) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }
   if (now) set(null);
 }
@@ -53,7 +57,7 @@ function voices() {
 }
 const tag = (v) => v.lang.replace('_', '-').toLowerCase();
 
-// Geeft false als de telefoon geen Nederlandse stem heeft. Alle alinea's gaan meteen in de wachtrij van de browser,
+// Geeft false als de telefoon geen Nederlandse stem heeft. Alle stukken (enkele zinnen elk) gaan meteen in de wachtrij van de browser,
 // zodat het voorlezen niet afhangt van scripts die op de achtergrond vertraagd worden.
 export async function speak({ id, title, parts }) {
   stop();
@@ -65,15 +69,16 @@ export async function speak({ id, title, parts }) {
   const nl = all.filter(v => /^nl\b/.test(tag(v)))
     .sort((a, b) => (b.localService - a.localService) || ((tag(b) === 'nl-be') - (tag(a) === 'nl-be')));
   if (all.length && !nl.length) { stop(); return false; }
-  parts.forEach((p, i) => {
+  queue = parts.flatMap(p => sentences(p)).map((p, i, list) => {
     const u = new SpeechSynthesisUtterance(p);
     u.lang = nl[0] ? nl[0].lang.replace('_', '-') : 'nl-BE';
     if (nl[0]) u.voice = nl[0];
     u.rate = 0.95;
     const end = () => { if (mine === run) stop(); };
-    if (i === parts.length - 1) u.onend = end;
+    if (i === list.length - 1) u.onend = end;
     u.onerror = end;
-    synth.speak(u);
+    return u;
   });
+  queue.forEach(u => synth.speak(u));
   return true;
 }

@@ -1,13 +1,13 @@
 // Vade Mecum — raamwerk. Hash-routes, geen build-stap, geen externe afhankelijkheden.
 import * as db from './db.js';
 import { Graph, fold, yearOf, dateOf, timeOf } from './graph.js';
-import { renderText, inline, esc, speechParts } from './text.js';
+import { renderText, inline, esc, speechParts, splitRoute } from './text.js';
 import * as voice from './voorlezen.js';
 import { nearest, position } from './locatie.js';
 import { validateTrip } from './validate.js';
 import { migrate } from './migrate.js';
 
-export const APP_VERSION = '0.5.1';
+export const APP_VERSION = '0.5.2';
 const LS_ACTIVE = 'reisapp.active', LS_TODAY = 'reisapp.today', LS_SIZE = 'reisapp.size';
 let installPrompt = null;
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -381,6 +381,9 @@ const ICON_CLAUDE = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden
   [0, 22.5, 45, 67.5, 90, 112.5, 135, 157.5].map(a => `<line x1="12" y1="2.5" x2="12" y2="21.5" transform="rotate(${a} 12 12)"/>`).join('') + '</g></svg>';
 const ICON_GEMINI = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285F4"/><stop offset="1" stop-color="#9B72CB"/></linearGradient></defs>' +
   '<path fill="url(#gm)" d="M12 1.5C12.6 7.2 16.8 11.4 22.5 12C16.8 12.6 12.6 16.8 12 22.5C11.4 16.8 7.2 12.6 1.5 12C7.2 11.4 11.4 7.2 12 1.5Z"/></svg>';
+// Sprekend gezichtje met geluidsgolven: voorlezen. Tijdens het voorlezen wordt de knop een stopknop.
+const ICON_READ = '<svg class="i-read" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M7.6 2.6C3.9 2.6 1.2 5.3 1.2 8.9c0 2.3 1 3.9 2.1 5.2.5.6.7 1.3.7 2.1v5.2h6.8v-2.6h1.7c1.1 0 1.8-.7 1.8-1.8v-1.3l-3.3-1 3.5-1.1-.1-1.3 1.4-.5c.4-.2.5-.5.3-.9L14.1 8.2C14 4.7 11.2 2.6 7.6 2.6zM10.3 7.4a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z"/><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path class="w1" d="M17.9 12.2q1.2 2 0 4"/><path class="w2" d="M20.4 10.3q2.3 3.9 0 7.8"/></g></svg>';
+const ICON_STOP = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>';
 const claudeUrl = (e) => 'https://claude.ai/new?q=' + encodeURIComponent(aiContext(e));
 
 // ---------- Notities ----------
@@ -630,6 +633,16 @@ function photoGrid(works) {
   return section("Overzicht in foto's", `<p class="muted small pgrid-tip">Tik op een foto voor de uitleg.${anyStar ? ' ★ = zeker zien.' : ''}</p><div class="pgrid">${cells}</div>`);
 }
 
+// Uitleg over een museum of gebouw met werken: boven de werken, want daaronder vind je ze niet terug. Een lange tekst
+// staat dichtgeklapt, zodat de foto's dichtbij blijven. Wat open stond, blijft open als je terugkeert naar de fiche.
+const openAbout = new Set();
+const ABOUT = { museum: 'Over dit museum', gebouw: 'Over dit gebouw' };
+function aboutBlock(e, body) {
+  if (!body) return '';
+  const open = body.length < 400 || openAbout.has(e.id);
+  return `<details class="about" data-about="${esc(e.id)}"${open ? ' open' : ''}><summary>${ABOUT[e.type] || 'Uitleg'}</summary><div class="prose">${renderText(body, graph, e.id)}</div></details>`;
+}
+
 function viewEntity(id) {
   const e = graph.get(id);
   if (!e) return empty('Deze fiche bestaat niet (meer).');
@@ -644,7 +657,7 @@ function viewEntity(id) {
     ...days.map(d => `<a class="chip on" href="#/dag/${encodeURIComponent(d.id)}">📅 ${shortDate(d.when.start)}</a>`),
     m && `<a class="btn sm tb" href="${esc(m)}" target="_blank" rel="noopener" aria-label="Kaart">🧭<span class="lbl"> Kaart</span></a>`,
     tel && `<a class="btn sm tb" href="tel:${esc(tel)}" aria-label="Bellen">📞<span class="lbl"> Bellen</span></a>`,
-    (e.audio || e.why || e.summary || e.text) && `<button class="btn sm tb" data-read="${esc(e.id)}">${readLabel(e.id)}</button>`,
+    (e.audio || e.why || e.summary || e.text) && `<button class="ibtn read" data-read="${esc(e.id)}"></button>`,
     e.attrs?.website && `<a class="ibtn" href="${esc(e.attrs.website)}" target="_blank" rel="noopener" aria-label="Website" title="Website">🌐</a>`,
     `<a class="ibtn" data-claude="${esc(e.id)}" href="${esc(claudeUrl(e))}" target="_blank" rel="noopener" aria-label="Vraag Claude" title="Vraag Claude">${ICON_CLAUDE}</a>`,
     `<button class="ibtn" data-gemini="${esc(e.id)}" aria-label="Vraag Gemini" title="Vraag Gemini">${ICON_GEMINI}</button>`,
@@ -658,6 +671,8 @@ function viewEntity(id) {
   // "Te zien": werken in dit museum/gebouw, op prioriteit
   const works = graph.related(e.id, 'hangt-in', 'in').sort((a, b) => (a.entity.priority || 9) - (b.entity.priority || 9));
   const worksHtml = works.length ? section(`Te zien (${works.length})`, works.map(w => workCard(w.entity, w.rel)).join('')) : '';
+  const about = splitRoute(e.text);
+  const prose = works.length ? about.route : e.text;
   // Werken van een persoon
   const made = graph.related(e.id, 'maakte').sort((a, b) => (a.entity.priority || 9) - (b.entity.priority || 9));
   const madeHtml = made.length ? section('Werken', made.map(w => workCard(w.entity, graph.related(w.entity.id, 'hangt-in')[0]?.rel)).join('')) : '';
@@ -686,10 +701,11 @@ function viewEntity(id) {
     ${heroBlock(e)}
     ${factRows.length || attrRows.length ? `<table class="attrs">${[...factRows, ...attrRows].join('')}</table>` : ''}
     ${codeBlock(e)}
+    ${works.length ? aboutBlock(e, about.body) : ''}
     ${photoGrid(works)}
     ${attachList(e)}
     ${worksHtml}
-    ${e.text ? `<div class="prose">${renderText(e.text, graph, e.id)}</div>` : ''}
+    ${prose ? `<div class="prose">${renderText(prose, graph, e.id)}</div>` : ''}
     ${madeHtml}
     ${relHtml}
     ${inPeriod}
@@ -713,7 +729,13 @@ function attButton(a, sub = '') {
 }
 
 // ---------- Voorlezen ----------
-const readLabel = (id) => { const r = voice.reading(); return r && r.id === id ? '⏹<span class="lbl"> Stop</span>' : '🔊<span class="lbl"> Lees voor</span>'; };
+function paintRead(b) {
+  const on = voice.reading()?.id === b.dataset.read;
+  b.classList.toggle('on', on);
+  b.innerHTML = on ? ICON_STOP : ICON_READ;
+  b.title = on ? 'Stop met voorlezen' : 'Lees voor';
+  b.setAttribute('aria-label', b.title);
+}
 const makersOf = (e) => graph.related(e.id, 'maakte', 'in').map(m => m.entity.name).join(' en ');
 async function readAloud(id) {
   if (voice.reading()?.id === id) { voice.stop(); return; }
@@ -732,11 +754,12 @@ function showReading(r) {
   document.body.classList.toggle('is-reading', !!r);
   if (r) {
     const a = bar.querySelector('a');
-    a.href = '#/e/' + encodeURIComponent(r.id); a.textContent = '🔊 ' + r.title;
+    a.href = '#/e/' + encodeURIComponent(r.id); a.innerHTML = ICON_READ + `<span>${esc(r.title)}</span>`;
+    bar.classList.toggle('paused', r.paused);
     const p = bar.querySelector('[data-pause]');
     p.hidden = r.kind !== 'audio'; p.textContent = r.paused ? '▶' : '⏸'; p.setAttribute('aria-label', r.paused ? 'Verder' : 'Pauze');
   }
-  $main.querySelectorAll('[data-read]').forEach(b => { b.innerHTML = readLabel(b.dataset.read); });
+  $main.querySelectorAll('[data-read]').forEach(paintRead);
 }
 
 // ---------- Zoeken ----------
@@ -838,7 +861,8 @@ function bindCommon() {
     b.replaceWith(Object.assign(document.createElement('span'), { className: 'revealed', textContent: b.dataset.val }));
     try { await navigator.clipboard.writeText(b.dataset.val); toast('Getoond en gekopieerd'); } catch {}
   }));
-  $main.querySelectorAll('[data-read]').forEach(b => b.addEventListener('click', () => readAloud(b.dataset.read)));
+  $main.querySelectorAll('[data-read]').forEach(b => { paintRead(b); b.addEventListener('click', () => readAloud(b.dataset.read)); });
+  $main.querySelectorAll('details[data-about]').forEach(d => d.addEventListener('toggle', () => { if (d.open) openAbout.add(d.dataset.about); else openAbout.delete(d.dataset.about); }));
   $main.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openAttachment(b.dataset.open, false)));
   $main.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', () => openAttachment(b.dataset.save, true)));
   $main.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => {

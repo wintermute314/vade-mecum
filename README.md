@@ -8,7 +8,7 @@ Vade Mecum is een persoonlijke reisgids voor de gsm (Android, Chrome). Per reis 
 2. Tik op de reisnaam bovenaan › **Reis importeren** en kies het `.reis.json`-bestand (bv. uit Drive). Of deel het bestand vanuit Drive, WhatsApp of Bestanden met **Vade Mecum** (werkt zodra de app geïnstalleerd is). Lukt de import niet, dan toont de app waarom, met onderaan de app- en browserversie.
 3. Daarna werkt alles offline. Opnieuw importeren met dezelfde `trip.id` vervangt de reis.
 
-Schermen: **Start** (vandaag, **Waar?** dat de plaats opent waar je staat, en snel naar musea, verblijf, boekingen), **Dagen** (schema, veeg tussen dagen), **Gids** (alle fiches met filters op type, periode, plaats en dag, plus een tijdlijn), **Praktisch** (verblijf, boekingen, documenten, contacten), en zoeken over alle tekst. Een museum of gebouw met minstens drie werken met foto toont bovendien een fotorooster: tik op een kleine foto voor de uitleg. Met **Lees voor** hoor je de uitleg: met audio uit het reisbestand (ook met het scherm uit), of anders met de Nederlandse stem van de telefoon.
+Schermen: **Start** (vandaag, **Waar?** dat de plaats opent waar je staat, en snel naar musea, verblijf, boekingen), **Dagen** (schema, veeg tussen dagen), **Gids** (alle fiches met filters op type, periode, plaats en dag, plus een tijdlijn), **Praktisch** (verblijf, boekingen, documenten, contacten), en zoeken over alle tekst. Een museum of gebouw met minstens drie werken met foto toont bovendien een fotorooster: tik op een kleine foto voor de uitleg. Met de knop met het sprekende gezichtje (**Lees voor**) hoor je de uitleg: met audio uit het reisbestand (ook met het scherm uit), of anders met de Nederlandse stem van de telefoon.
 
 ## Architectuur
 
