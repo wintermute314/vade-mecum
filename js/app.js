@@ -7,7 +7,7 @@ import { nearest, position } from './locatie.js';
 import { validateTrip } from './validate.js';
 import { migrate } from './migrate.js';
 
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.5.1';
 const LS_ACTIVE = 'reisapp.active', LS_TODAY = 'reisapp.today', LS_SIZE = 'reisapp.size';
 let installPrompt = null;
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -167,12 +167,13 @@ function viewHome() {
   const byPrio = (a, b) => (a.priority || 9) - (b.priority || 9) || a.name.localeCompare(b.name);
   const sights = graph.entities.filter(e => ['museum', 'gebouw'].includes(e.type)).sort(byPrio);
   const stays = graph.ofType('verblijf');
+  // Vijf knoppen op één rij: korte opschriften, zodat de letters ook bij "Extra groot" passen.
   const tiles = [
-    ['📅', 'Dagen', '#/schema'], ['🧭', 'Gids', '#/gids'], ['🎫', 'Boekingen', '#/praktisch'], ['🔎', 'Zoeken', '#/zoek'],
-  ].map(([ic, l, h]) => `<a class="tile" href="${h}"><span>${ic}</span>${l}</a>`).join('');
+    ...(graph.entities.some(e => e.geo && e.type !== 'verblijf') ? [['📍', 'Waar?', '#/hier', 'Waar zijn we?']] : []),
+    ['📅', 'Dagen', '#/schema'], ['🧭', 'Gids', '#/gids'], ['🎫', 'Tickets', '#/praktisch', 'Tickets en boekingen'], ['🔎', 'Zoeken', '#/zoek'],
+  ].map(([ic, l, h, full]) => `<a class="tile" href="${h}"${full ? ` aria-label="${full}"` : ''}><span>${ic}</span>${l}</a>`).join('');
   const quick = (list) => `<div class="qgrid">${list.map(e => `<a class="qitem" href="#/e/${encodeURIComponent(e.id)}"><span class="ic">${icon(e)}</span><span class="nm">${esc(e.name)}</span>${e.priority === 1 ? '<span class="must">★</span>' : ''}</a>`).join('')}</div>`;
   return `${installBox(false)}${dayCard}
-    ${graph.entities.some(e => e.geo && e.type !== 'verblijf') ? '<a class="btn primary here" href="#/hier">📍 Waar zijn we?</a>' : ''}
     <div class="tiles">${tiles}</div>
     ${stays.length ? section('Verblijf', stays.map(s => link(s, `<span class="sm">${esc([fmtWhen(s), s.address].filter(Boolean).join(' · '))}</span>`)).join('')) : ''}
     ${sights.length ? section('Musea en gebouwen', quick(sights)) : ''}`;
