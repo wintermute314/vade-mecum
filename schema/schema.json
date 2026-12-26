@@ -97,7 +97,7 @@
   "plannedModules": {
     "route": {
       "label": "Route",
-      "description": "Gepland voor bv. een fietstocht: GPX-tracks (als bijlage), etappes, hoogteprofiel en kaart. Wordt toegevoegd als schemaVersion 1.2 zonder bestaande bestanden te breken."
+      "description": "Gepland voor bv. een fietstocht: GPX-tracks (als bijlage), etappes, hoogteprofiel en kaart. Wordt toegevoegd als een volgende minor-versie (1.3 of later) zonder bestaande bestanden te breken."
     }
   }
 }

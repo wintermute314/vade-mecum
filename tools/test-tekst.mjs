@@ -12,4 +12,8 @@ assert.deepEqual(speechParts(e, { makers: 'Benvenuto Cellini', when: 'ca. 1546 â
   'Let op. Open tot 18 uur. Dicht om 12 uur 45.',
 ]);
 assert.deepEqual(speechParts({ name: 'Leeg' }), ['Leeg.']);
+const say = (text) => speechParts({ name: 'N', text })[1];
+assert.equal(say('Open 9:00â€“18:00 uur, laatste toegang om 17:30 uur.'), 'Open 9 uur tot 18 uur, laatste toegang om 17 uur 30.');
+assert.equal(say('Zaal V, paus Leo X.'), 'Zaal 5, paus Leo de Tiende.');
+assert.equal(say('Bel 055-294883 voor 2027-04-12.'), 'Bel 055-294883 voor 2027-04-12.');
 console.log('voorleestekst: alles ok');

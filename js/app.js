@@ -202,7 +202,7 @@ async function findHere() {
   const { day } = currentDay();
   const planned = new Set(day ? graph.program(day).map(p => p.entity.id) : []);
   const rows = [...list].sort((a, b) => near && planned.has(b.entity.id) - planned.has(a.entity.id));
-  show(`<p class="muted">${near ? 'Er ligt meer dan één plaats vlakbij. Tik op de juiste.' : 'Geen plaats uit deze reis in de buurt. Dit is het dichtst bij:'}</p>
+  show(`<p class="muted">${near ? (rows.length > 1 ? 'Er ligt meer dan één plaats vlakbij. Tik op de juiste.' : 'Deze plaats ligt vlakbij. Tik erop als ze klopt.') : 'Geen plaats uit deze reis in de buurt. Dit is het dichtst bij:'}</p>
     ${rows.map(x => link(x.entity, `<span class="sm">${fmtDist(x)}${near && planned.has(x.entity.id) ? ' · in het programma' : ''}</span>`)).join('')}
     <p class="muted small">Locatie op ongeveer ${Math.round(pos.accuracy)} m nauwkeurig. Vade Mecum bewaart of verstuurt ze niet.</p>${again}`);
 }
@@ -614,10 +614,13 @@ function workCard(entity, rel) {
 // Begint `zaal` met een routenummer ("3 ★ · A11"), dan staat dat op de foto; ★ of prioriteit 1 = zeker zien.
 function photoGrid(works) {
   if (works.filter(w => photoAttrs(w.entity)).length < 3) return '';
+  const nr = (w) => /^\s*(\d{1,3})\s*(★)?\s*(?:·|$)/.exec(w.rel.attrs?.zaal || '');
+  // Met routenummers volgt het rooster de looproute; werken zonder nummer komen achteraan, op prioriteit.
+  const ordered = [...works].sort((a, b) => (nr(a) ? +nr(a)[1] : 1e4) - (nr(b) ? +nr(b)[1] : 1e4));
   let anyStar = false;
-  const cells = works.map(w => {
+  const cells = ordered.map(w => {
     const e = w.entity, pa = photoAttrs(e);
-    const m = /^\s*(\d{1,3})\s*(★)?\s*(?:·|$)/.exec(w.rel.attrs?.zaal || '');
+    const m = nr(w);
     const s = e.priority === 1 || !!(m && m[2]);
     anyStar = anyStar || s;
     const badge = [m && m[1], s && '★'].filter(Boolean).join(' ');
@@ -795,7 +798,7 @@ function bindTrips() {
   $main.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => confirmBox(`Reis verwijderen van dit toestel? Ook je notities en eigen foto's bij deze reis worden gewist; exporteer de notities eerst als je ze wilt bewaren.`, async () => {
     await db.deleteTrip(b.dataset.delete);
     await cleanPhotos();
-    if (ls.get(LS_ACTIVE) === b.dataset.delete) { ls.set(LS_ACTIVE, null); graph = null; setTitle(); }
+    if (ls.get(LS_ACTIVE) === b.dataset.delete) { ls.set(LS_ACTIVE, null); voice.stop(); graph = null; setTitle(); }
     render();
   })));
   $main.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => {

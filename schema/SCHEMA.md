@@ -107,6 +107,8 @@ Welke foto kies je?
 
 Een relatie heeft een richting en twee leesrichtingen: op de fiche van *from* staat het `label` ("hangt in"), op de fiche van *to* het `inverse`-label ("collectie"). Je schrijft elke relatie dus maar één keer. Symmetrische relaties (`zie-ook`, `familie-van`, `dichtbij`) lezen in beide richtingen hetzelfde.
 
+Begint `zaal` bij `hangt-in` met een getal, gevolgd door ` · ` (bv. `"3 ★ · A11"`), dan geldt dat als nummer in de looproute: het staat op de foto in het fotorooster en bepaalt daar de volgorde. `★` betekent "zeker zien".
+
 Het dagprogramma is gewoon een relatie `gepland-op` naar een `dag`, met `attrs.tijd` (bv. `"10:00"`) en/of `attrs.volgorde`. Een boeking met een datum in `when.start` verschijnt ook vanzelf op die dag.
 
 ## Bijlage
@@ -153,7 +155,7 @@ Relaties: `maakte` (persoon → werk/gebouw, `attrs.rol`), `opdrachtgever-van`, 
 
 ### Route (gepland, nog niet in 1.2)
 
-Voor bv. een fietstocht: types `etappe` en `track` (GPX als bijlage), relaties `start-in`, `eindigt-in`, `volgt-op`, en een kaart- en hoogteprofielweergave. Komt als schema 1.2.
+Voor bv. een fietstocht: types `etappe` en `track` (GPX als bijlage), relaties `start-in`, `eindigt-in`, `volgt-op`, en een kaart- en hoogteprofielweergave. Komt als een volgende minor-versie (1.3 of later).
 
 ## Versies en compatibiliteit
 

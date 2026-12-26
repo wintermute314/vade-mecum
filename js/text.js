@@ -51,10 +51,15 @@ export function inline(str, graph, selfId, linked = new Set()) {
 // lopen gewoon door na de vorige alinea.
 const ROMAN = { I: 'Eerste', II: 'Tweede', III: 'Derde', IV: 'Vierde', V: 'Vijfde', VI: 'Zesde', VII: 'Zevende', VIII: 'Achtste', IX: 'Negende', X: 'Tiende',
   XI: 'Elfde', XII: 'Twaalfde', XIII: 'Dertiende', XIV: 'Veertiende', XV: 'Vijftiende', XVI: 'Zestiende', XXIII: 'Drieëntwintigste' };
+const ROMAN_NR = { ...Object.fromEntries(Object.keys(ROMAN).map((r, i) => [r, i + 1])), XXIII: 23 };
+// Achter deze woorden is een Romeins cijfer een nummer ("Zaal V" = zaal 5), geen vorstennaam.
+const NUMBERED = /^(?:Zaal|Zalen|Sala|Kamer|Deel|Hoofdstuk|Boek|Akte|Scène|Fase|Type)$/;
 const spoken = (s) => s
-  .replace(/(\p{Lu}\p{Ll}+) ([IVX]+)(?![\p{L}\d])/gu, (m, n, r) => (ROMAN[r] ? `${n} de ${ROMAN[r]}` : m))
-  .replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h, m) => (m === '00' ? `${+h} uur` : `${+h} uur ${+m}`))
-  .replace(/(\d)\s*[–-]\s*(?=\d)/g, '$1 tot ')
+  .replace(/(\p{Lu}\p{Ll}+) ([IVX]+)(?![\p{L}\d])/gu, (m, n, r) => (!ROMAN[r] ? m : NUMBERED.test(n) ? `${n} ${ROMAN_NR[r]}` : `${n} de ${ROMAN[r]}`))
+  .replace(/(\d{1,2}:\d{2})\s*[–-]\s*(?=\d{1,2}:\d{2})/g, '$1 tot ')
+  .replace(/\b(\d{1,2}):(\d{2})\b(?:\s*uur\b)?/g, (_, h, m) => (m === '00' ? `${+h} uur` : `${+h} uur ${+m}`))
+  // Alleen losse getallen (jaartallen, zalen): geen datums (2027-04-12) of telefoonnummers.
+  .replace(/(?<![\d-])(\d{1,4})\s*[–-]\s*(?=\d{1,4}(?![\d-]))/g, '$1 tot ')
   .replace(/\bSS\. /g, 'Santissima ').replace(/\bca\. (?=\d)/g, 'rond ').replace(/\bEUR\b/g, 'euro').replace(/\bbv\. /g, 'bijvoorbeeld ');
 export function speechParts(entity, { makers = '', when = '' } = {}) {
   const clean = (s) => spoken(String(s)
