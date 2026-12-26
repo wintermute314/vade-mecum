@@ -40,7 +40,7 @@
         "attrs": { "type": "object" },
         "when": { "type": "object", "properties": { "start": { "$ref": "#/$defs/isoish" }, "end": { "$ref": "#/$defs/isoish" } } },
         "circa": { "type": "boolean" },
-        "geo": { "type": "object", "required": ["lat", "lng"], "properties": { "lat": { "type": "number" }, "lng": { "type": "number" } } },
+        "geo": { "type": "object", "required": ["lat", "lng"], "properties": { "lat": { "type": "number" }, "lng": { "type": "number" }, "radius": { "type": "number" } } },
         "address": { "type": "string" },
         "maps": { "type": "string" },
         "tags": { "type": "array", "items": { "type": "string" } },
@@ -55,6 +55,7 @@
               "source": { "type": "string" }, "caption": { "type": "string" }
             } }
         ] },
+        "audio": { "type": "string" },
         "why": { "type": "string" },
         "priority": { "type": "integer", "minimum": 1, "maximum": 3 },
         "codes": { "type": "array", "items": { "type": "object", "required": ["value"], "properties": { "label": { "type": "string" }, "value": { "type": "string" }, "format": { "enum": ["qr", "tekst"] } } } },

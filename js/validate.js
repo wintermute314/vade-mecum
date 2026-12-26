@@ -56,9 +56,11 @@ export function validateTrip(data, schema) {
       else if (t.start && t.end && (e.when.start < t.start || e.when.start > t.end)) warn(`${where}: datum ${e.when.start} valt buiten de reis.`);
     }
     if (e.geo && (typeof e.geo.lat !== 'number' || typeof e.geo.lng !== 'number')) err(`${where}: geo heeft numerieke lat en lng nodig.`);
+    if (e.geo?.radius != null && !(e.geo.radius > 0)) err(`${where}: geo.radius moet een getal in meter zijn.`);
     if (e.priority != null && ![1, 2, 3].includes(e.priority)) err(`${where}: priority moet 1, 2 of 3 zijn.`);
     for (const c of e.codes || []) if (!c || !c.value) err(`${where}: elke code heeft een value nodig.`);
     for (const a of e.attachments || []) if (!attIds.has(a)) err(`${where}: bijlage "${a}" bestaat niet.`);
+    if (e.audio && !attIds.has(e.audio)) err(`${where}: audio "${e.audio}" bestaat niet.`);
     if (typeof e.image === 'string') { if (e.image && !attIds.has(e.image)) err(`${where}: afbeelding "${e.image}" bestaat niet.`); }
     else if (e.image != null) {
       if (typeof e.image !== 'object' || !/^https:\/\//.test(e.image.url || '')) err(`${where}: image heeft een url nodig die met https:// begint.`);

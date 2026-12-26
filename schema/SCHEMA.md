@@ -1,4 +1,4 @@
-# Reisdatabase (reisdb) — schema 1.1
+# Reisdatabase (reisdb) — schema 1.2
 
 Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het lokaal op de telefoon en bouwt er een graph van: **entiteiten** (knopen) en **relaties** (pijlen). Dit document is de bron voor wie (of welke skill) een reisbestand maakt. De machineleesbare versie staat in [`schema.json`](schema.json), de structuurcontrole in [`reisdb.schema.json`](reisdb.schema.json).
 
@@ -7,7 +7,7 @@ Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het
 ```json
 {
   "format": "reisdb",
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "modules": ["kern", "cultuur"],
   "trip": { "id": "siena-2027", "title": "Siena", "start": "2027-04-12", "end": "2027-04-14" },
   "entities": [ { "id": "duccio", "type": "persoon", "name": "Duccio di Buoninsegna" } ],
@@ -40,12 +40,13 @@ Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het
 | `attrs` | nee | kenmerken als `{ "sleutel": "waarde" }`. Bekende sleutels per type staan in `schema.json`; andere sleutels mogen en worden gewoon getoond. |
 | `when` | nee | `{ "start": "...", "end": "..." }` in ISO-vorm, zo precies als je weet: `"1308"`, `"1504-01"`, `"2027-04-12"`, `"2027-04-12T09:30"`. Voor een dag: de datum. Voor een werk: datering. Voor een boeking: vertrek en aankomst. |
 | `circa` | nee | `true` als de datering bij benadering is |
-| `geo` | nee | `{ "lat": 43.31, "lng": 11.33 }` |
+| `geo` | nee | `{ "lat": 43.31, "lng": 11.33, "radius": 40 }`: middelpunt van de plaats. `radius` (sinds 1.2, in meter, standaard 20) is ongeveer de halve breedte van het gebouw. **Waar zijn we?** zoekt hiermee de plaats waar je staat, dus vul `geo` in bij elk museum en gebouw met een eigen ingang. |
 | `address` | nee | adres als tekst |
 | `maps` | nee | Google Maps-link. Ontbreekt die, dan maakt de app er een uit `geo`, of uit naam + adres. |
 | `tags` | nee | vrije trefwoorden, doorzoekbaar |
 | `attachments` | nee | lijst bijlage-id's die bij deze entiteit horen |
 | `image` | nee | foto bovenaan de fiche: de id van een bijlage (afbeelding), of sinds 1.1 een foto van het web als object (zie **Foto's** hieronder) |
+| `audio` | nee | sinds 1.2: de id van een bijlage met ingesproken uitleg (`audio/webm`, `audio/mpeg`, ...). De knop **Lees voor** speelt die af, ook met het scherm uit. Zonder `audio` leest de stem van de telefoon `why` (of anders `summary`) en `text` voor. De app controleert niet of de audio bij de tekst past: neem alleen audio op van de huidige tekst. Een import vervangt alle audio van de vorige versie. |
 | `why` | nee | **waarom** dit in de reis zit: waarom je dit werk wil zien, waarom dit restaurant. Komt in een opvallend kader op de fiche en bij elk werk in de lijst "Te zien" van een museum. |
 | `priority` | nee | `1` = moet je zien, `2` = graag, `3` = als er tijd is. Sorteert "Te zien" en het startscherm. |
 | `codes` | nee | lijst `{ "label": "Toegangsticket", "value": "…", "format": "qr" }`. De app tekent de QR-code zelf (offline) en toont hem schermvullend om aan een balie te scannen. `format` is `qr` (standaard) of `tekst`. Heb je enkel een afbeelding van de QR, zet die dan als bijlage. |
@@ -106,6 +107,8 @@ Welke foto kies je?
 
 Een relatie heeft een richting en twee leesrichtingen: op de fiche van *from* staat het `label` ("hangt in"), op de fiche van *to* het `inverse`-label ("collectie"). Je schrijft elke relatie dus maar één keer. Symmetrische relaties (`zie-ook`, `familie-van`, `dichtbij`) lezen in beide richtingen hetzelfde.
 
+Begint `zaal` bij `hangt-in` met een getal, gevolgd door ` · ` (bv. `"3 ★ · A11"`), dan geldt dat als nummer in de looproute: het staat op de foto in het fotorooster en bepaalt daar de volgorde. `★` betekent "zeker zien".
+
 Het dagprogramma is gewoon een relatie `gepland-op` naar een `dag`, met `attrs.tijd` (bv. `"10:00"`) en/of `attrs.volgorde`. Een boeking met een datum in `when.start` verschijnt ook vanzelf op die dag.
 
 ## Bijlage
@@ -150,9 +153,9 @@ Relaties: `ligt-in`, `gepland-op`, `overnachting` (dag → verblijf), `hoort-bij
 
 Relaties: `maakte` (persoon → werk/gebouw, `attrs.rol`), `opdrachtgever-van`, `hangt-in` (werk → museum/gebouw), `leerling-van`, `beinvloed-door`, `illustreert` (werk → idee/stroming), `behoort-tot` (→ stroming/periode), `beeldt-af`, `tijdens` (gebeurtenis → periode), `werkte-in`.
 
-### Route (gepland, nog niet in 1.1)
+### Route (gepland, nog niet in 1.2)
 
-Voor bv. een fietstocht: types `etappe` en `track` (GPX als bijlage), relaties `start-in`, `eindigt-in`, `volgt-op`, en een kaart- en hoogteprofielweergave. Komt als schema 1.2.
+Voor bv. een fietstocht: types `etappe` en `track` (GPX als bijlage), relaties `start-in`, `eindigt-in`, `volgt-op`, en een kaart- en hoogteprofielweergave. Komt als een volgende minor-versie (1.3 of later).
 
 ## Versies en compatibiliteit
 

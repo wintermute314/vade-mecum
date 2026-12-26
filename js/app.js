@@ -1,11 +1,13 @@
 // Vade Mecum — raamwerk. Hash-routes, geen build-stap, geen externe afhankelijkheden.
 import * as db from './db.js';
 import { Graph, fold, yearOf, dateOf, timeOf } from './graph.js';
-import { renderText, inline, esc } from './text.js';
+import { renderText, inline, esc, speechParts } from './text.js';
+import * as voice from './voorlezen.js';
+import { nearest, position } from './locatie.js';
 import { validateTrip } from './validate.js';
 import { migrate } from './migrate.js';
 
-export const APP_VERSION = '0.4.1';
+export const APP_VERSION = '0.5.0';
 const LS_ACTIVE = 'reisapp.active', LS_TODAY = 'reisapp.today', LS_SIZE = 'reisapp.size';
 let installPrompt = null;
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -93,18 +95,20 @@ async function render() {
     case 'gids': html = viewGuide(r.q); break;
     case 'praktisch': html = viewPractical(); break;
     case 'e': html = viewEntity(r.arg); break;
+    case 'hier': html = '<h1 class="pt">Waar zijn we?</h1><div id="hier"></div>'; break;
     case 'zoek': html = viewSearch(r.q.get('q') || ''); break;
     case 'reizen': html = await viewTrips(); break;
     default: html = viewHome();
   }
   $main.innerHTML = html;
   bindCommon();
+  if (r.name === 'hier') findHere();
   if (r.name === 'zoek') bindSearch();
   if (r.name === 'reizen') bindTrips();
   if (r.name === 'gids') bindGuide();
   window.scrollTo(0, scrollMem.get(key) || 0);
 }
-const tabFor = (n) => ({ start: 'start', vandaag: 'start', dag: 'schema', schema: 'schema', gids: 'gids', e: 'gids', praktisch: 'praktisch', zoek: 'zoek', reizen: '' }[n] ?? '');
+const tabFor = (n) => ({ start: 'start', vandaag: 'start', hier: 'start', dag: 'schema', schema: 'schema', gids: 'gids', e: 'gids', praktisch: 'praktisch', zoek: 'zoek', reizen: '' }[n] ?? '');
 
 // ---------- Welkom ----------
 function viewWelcome() {
@@ -168,9 +172,39 @@ function viewHome() {
   ].map(([ic, l, h]) => `<a class="tile" href="${h}"><span>${ic}</span>${l}</a>`).join('');
   const quick = (list) => `<div class="qgrid">${list.map(e => `<a class="qitem" href="#/e/${encodeURIComponent(e.id)}"><span class="ic">${icon(e)}</span><span class="nm">${esc(e.name)}</span>${e.priority === 1 ? '<span class="must">★</span>' : ''}</a>`).join('')}</div>`;
   return `${installBox(false)}${dayCard}
+    ${graph.entities.some(e => e.geo && e.type !== 'verblijf') ? '<a class="btn primary here" href="#/hier">📍 Waar zijn we?</a>' : ''}
     <div class="tiles">${tiles}</div>
     ${stays.length ? section('Verblijf', stays.map(s => link(s, `<span class="sm">${esc([fmtWhen(s), s.address].filter(Boolean).join(' · '))}</span>`)).join('')) : ''}
     ${sights.length ? section('Musea en gebouwen', quick(sights)) : ''}`;
+}
+
+// ---------- Waar zijn we? ----------
+const fmtDist = (x) => (x.edge === 0 ? 'hier' : x.edge < 950 ? `${Math.max(10, Math.round(x.edge / 10) * 10)} m` : `${(x.edge / 1000).toLocaleString('nl-BE', { maximumFractionDigits: 1 })} km`);
+async function findHere() {
+  const box = document.getElementById('hier');
+  const show = (html) => {
+    if (!box.isConnected) return;
+    box.innerHTML = html;
+    box.querySelector('[data-again]')?.addEventListener('click', findHere);
+  };
+  const again = '<button class="btn" data-again>Opnieuw zoeken</button>';
+  show('<p class="muted">Locatie zoeken… Binnen kan dat even duren.</p>');
+  let pos;
+  try { pos = await position(); } catch (e) {
+    show(`<p>${e.code === 1 ? 'Vade Mecum mag je locatie niet gebruiken. Sta het toe via het slotje of de instellingen van de app (Machtigingen › Locatie).'
+      : 'De telefoon vindt geen locatie. Kijk of locatie aanstaat, of probeer het bij een raam of buiten.'}</p>${again}`);
+    return;
+  }
+  if (!box.isConnected) return;   // intussen verder gebladerd
+  const { open, near, list } = nearest(graph.entities, pos, pos.accuracy);
+  // De plaats vervangt dit scherm in de geschiedenis, zodat Terug niet opnieuw begint te zoeken.
+  if (open) { toast('📍 ' + open.name); location.replace('#/e/' + encodeURIComponent(open.id)); return; }
+  const { day } = currentDay();
+  const planned = new Set(day ? graph.program(day).map(p => p.entity.id) : []);
+  const rows = [...list].sort((a, b) => near && planned.has(b.entity.id) - planned.has(a.entity.id));
+  show(`<p class="muted">${near ? (rows.length > 1 ? 'Er ligt meer dan één plaats vlakbij. Tik op de juiste.' : 'Deze plaats ligt vlakbij. Tik erop als ze klopt.') : 'Geen plaats uit deze reis in de buurt. Dit is het dichtst bij:'}</p>
+    ${rows.map(x => link(x.entity, `<span class="sm">${fmtDist(x)}${near && planned.has(x.entity.id) ? ' · in het programma' : ''}</span>`)).join('')}
+    <p class="muted small">Locatie op ongeveer ${Math.round(pos.accuracy)} m nauwkeurig. Vade Mecum bewaart of verstuurt ze niet.</p>${again}`);
 }
 
 // ---------- Schema ----------
@@ -299,7 +333,7 @@ function viewPractical() {
   const contacts = graph.ofType('persoon').filter(p => /contact|gastheer|gastvrouw|gids|host/i.test(p.attrs?.rol || '') || graph.related(p.id, 'contact-van').length);
   const noteEntities = graph.ofType('notitie');
   const referenced = new Set(graph.entities.flatMap(e => [...(e.attachments || []), typeof e.image === 'string' ? e.image : null].filter(Boolean)));
-  const docs = [...graph.attachments.values()];
+  const docs = [...graph.attachments.values()].filter(a => !a.mime.startsWith('audio/'));
   return `<h1 class="pt">Praktisch</h1>
     ${section('Verblijf', stays.map(s => link(s, `<span class="sm">${esc([fmtWhen(s), s.address].filter(Boolean).join(' · '))}</span>`)).join(''))}
     ${section('Boekingen', bookings.map(b => link(b, `<span class="sm">${esc([fmtIso(b.when?.start), b.attrs?.soort, b.attrs?.status].filter(Boolean).join(' · '))}</span>`)).join(''))}
@@ -576,6 +610,25 @@ function workCard(entity, rel) {
   </div></a>`;
 }
 
+// Fotorooster: kleine foto's van alle werken in dit museum/gebouw; tik op een foto voor de uitleg.
+// Begint `zaal` met een routenummer ("3 ★ · A11"), dan staat dat op de foto; ★ of prioriteit 1 = zeker zien.
+function photoGrid(works) {
+  if (works.filter(w => photoAttrs(w.entity)).length < 3) return '';
+  const nr = (w) => /^\s*(\d{1,3})\s*(★)?\s*(?:·|$)/.exec(w.rel.attrs?.zaal || '');
+  // Met routenummers volgt het rooster de looproute; werken zonder nummer komen achteraan, op prioriteit.
+  const ordered = [...works].sort((a, b) => (nr(a) ? +nr(a)[1] : 1e4) - (nr(b) ? +nr(b)[1] : 1e4));
+  let anyStar = false;
+  const cells = ordered.map(w => {
+    const e = w.entity, pa = photoAttrs(e);
+    const m = nr(w);
+    const s = e.priority === 1 || !!(m && m[2]);
+    anyStar = anyStar || s;
+    const badge = [m && m[1], s && '★'].filter(Boolean).join(' ');
+    return `<a class="pcell" href="#/e/${encodeURIComponent(e.id)}"><span class="pic"><span class="ph" aria-hidden="true">${icon(e)}</span>${pa ? `<img ${pa} alt="" loading="lazy">` : ''}${badge ? `<span class="pnum${s ? ' star' : ''}">${badge}</span>` : ''}</span><span class="pnm">${esc(e.name)}</span></a>`;
+  }).join('');
+  return section("Overzicht in foto's", `<p class="muted small pgrid-tip">Tik op een foto voor de uitleg.${anyStar ? ' ★ = zeker zien.' : ''}</p><div class="pgrid">${cells}</div>`);
+}
+
 function viewEntity(id) {
   const e = graph.get(id);
   if (!e) return empty('Deze fiche bestaat niet (meer).');
@@ -590,6 +643,7 @@ function viewEntity(id) {
     ...days.map(d => `<a class="chip on" href="#/dag/${encodeURIComponent(d.id)}">📅 ${shortDate(d.when.start)}</a>`),
     m && `<a class="btn sm tb" href="${esc(m)}" target="_blank" rel="noopener" aria-label="Kaart">🧭<span class="lbl"> Kaart</span></a>`,
     tel && `<a class="btn sm tb" href="tel:${esc(tel)}" aria-label="Bellen">📞<span class="lbl"> Bellen</span></a>`,
+    (e.audio || e.why || e.summary || e.text) && `<button class="btn sm tb" data-read="${esc(e.id)}">${readLabel(e.id)}</button>`,
     e.attrs?.website && `<a class="ibtn" href="${esc(e.attrs.website)}" target="_blank" rel="noopener" aria-label="Website" title="Website">🌐</a>`,
     `<a class="ibtn" data-claude="${esc(e.id)}" href="${esc(claudeUrl(e))}" target="_blank" rel="noopener" aria-label="Vraag Claude" title="Vraag Claude">${ICON_CLAUDE}</a>`,
     `<button class="ibtn" data-gemini="${esc(e.id)}" aria-label="Vraag Gemini" title="Vraag Gemini">${ICON_GEMINI}</button>`,
@@ -631,6 +685,7 @@ function viewEntity(id) {
     ${heroBlock(e)}
     ${factRows.length || attrRows.length ? `<table class="attrs">${[...factRows, ...attrRows].join('')}</table>` : ''}
     ${codeBlock(e)}
+    ${photoGrid(works)}
     ${attachList(e)}
     ${worksHtml}
     ${e.text ? `<div class="prose">${renderText(e.text, graph, e.id)}</div>` : ''}
@@ -654,6 +709,33 @@ function attButton(a, sub = '') {
     <span class="rt"><span class="nm">${esc(a.title)}</span><span class="sm">${kind}${sub ? ' · ' + esc(sub) : ''}</span></span>
     <button class="btn sm" data-open="${esc(a.id)}">Openen</button>
     <button class="btn sm ghost" data-save="${esc(a.id)}" aria-label="Bewaren">⬇︎</button></div>`;
+}
+
+// ---------- Voorlezen ----------
+const readLabel = (id) => { const r = voice.reading(); return r && r.id === id ? '⏹<span class="lbl"> Stop</span>' : '🔊<span class="lbl"> Lees voor</span>'; };
+const makersOf = (e) => graph.related(e.id, 'maakte', 'in').map(m => m.entity.name).join(' en ');
+async function readAloud(id) {
+  if (voice.reading()?.id === id) { voice.stop(); return; }
+  const e = graph.get(id);
+  const blob = e.audio && await db.getFile(graph.trip.id, e.audio);
+  if (blob) {
+    try { await voice.playAudio({ id, title: e.name, artist: makersOf(e), album: graph.trip.title, src: objUrl('att:' + graph.trip.id + '/' + e.audio, blob) }); return; } catch { /* dan met de stem van de telefoon */ }
+  }
+  const ok = await voice.speak({ id, title: e.name, parts: speechParts(e, { makers: makersOf(e), when: ['werk', 'gebouw'].includes(e.type) ? fmtWhen(e) : '', nameOf: (x) => graph.get(x)?.name }) });
+  if (!ok) toast('Geen Nederlandse stem gevonden. Installeer ze via Instellingen › zoek “tekst-naar-spraak”.', 7000);
+}
+// Balk boven de tabs zolang er voorgelezen wordt: zo kun je verder bladeren en toch stoppen.
+function showReading(r) {
+  const bar = document.getElementById('reading');
+  bar.hidden = !r;
+  document.body.classList.toggle('is-reading', !!r);
+  if (r) {
+    const a = bar.querySelector('a');
+    a.href = '#/e/' + encodeURIComponent(r.id); a.textContent = '🔊 ' + r.title;
+    const p = bar.querySelector('[data-pause]');
+    p.hidden = r.kind !== 'audio'; p.textContent = r.paused ? '▶' : '⏸'; p.setAttribute('aria-label', r.paused ? 'Verder' : 'Pauze');
+  }
+  $main.querySelectorAll('[data-read]').forEach(b => { b.innerHTML = readLabel(b.dataset.read); });
 }
 
 // ---------- Zoeken ----------
@@ -716,7 +798,7 @@ function bindTrips() {
   $main.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => confirmBox(`Reis verwijderen van dit toestel? Ook je notities en eigen foto's bij deze reis worden gewist; exporteer de notities eerst als je ze wilt bewaren.`, async () => {
     await db.deleteTrip(b.dataset.delete);
     await cleanPhotos();
-    if (ls.get(LS_ACTIVE) === b.dataset.delete) { ls.set(LS_ACTIVE, null); graph = null; setTitle(); }
+    if (ls.get(LS_ACTIVE) === b.dataset.delete) { ls.set(LS_ACTIVE, null); voice.stop(); graph = null; setTitle(); }
     render();
   })));
   $main.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => {
@@ -755,6 +837,7 @@ function bindCommon() {
     b.replaceWith(Object.assign(document.createElement('span'), { className: 'revealed', textContent: b.dataset.val }));
     try { await navigator.clipboard.writeText(b.dataset.val); toast('Getoond en gekopieerd'); } catch {}
   }));
+  $main.querySelectorAll('[data-read]').forEach(b => b.addEventListener('click', () => readAloud(b.dataset.read)));
   $main.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openAttachment(b.dataset.open, false)));
   $main.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', () => openAttachment(b.dataset.save, true)));
   $main.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => {
@@ -902,6 +985,7 @@ async function takeShared() {
 }
 
 async function activate(id) {
+  voice.stop();
   let data = await db.getTrip(id);
   if (!data) { graph = null; ls.set(LS_ACTIVE, null); setTitle(); return; }
   // Reizen die al op de gsm staan, mee omzetten na een app-update met een nieuw schema (alleen bij een major-versie).
@@ -943,6 +1027,9 @@ async function start() {
   });
   await takeShared();
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { b.closest('.overlay').hidden = true; }));
+  voice.onReading(showReading);
+  document.querySelector('#reading [data-pause]').addEventListener('click', voice.toggle);
+  document.querySelector('#reading [data-stop]').addEventListener('click', voice.stop);
   window.addEventListener('hashchange', render);
   window.addEventListener('online', () => syncPhotos());
   window.addEventListener('scroll', () => scrollMem.set(location.hash, window.scrollY), { passive: true });

@@ -45,3 +45,37 @@ export function inline(str, graph, selfId, linked = new Set()) {
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
   return s.replace(/\u0001(\d+)\u0002/g, (_, i) => tokens[+i]);
 }
+
+// Voorlezen: opmaak → gewone zinnen, per alinea. Dezelfde tekst dient om audio voor het reisbestand te maken.
+// Een looproute ("## Route") is een lijst om op te tikken en wordt niet voorgelezen; "Het verhaal" en "Meer weten"
+// lopen gewoon door na de vorige alinea.
+const ROMAN = { I: 'Eerste', II: 'Tweede', III: 'Derde', IV: 'Vierde', V: 'Vijfde', VI: 'Zesde', VII: 'Zevende', VIII: 'Achtste', IX: 'Negende', X: 'Tiende',
+  XI: 'Elfde', XII: 'Twaalfde', XIII: 'Dertiende', XIV: 'Veertiende', XV: 'Vijftiende', XVI: 'Zestiende', XXIII: 'Drieëntwintigste' };
+const ROMAN_NR = { ...Object.fromEntries(Object.keys(ROMAN).map((r, i) => [r, i + 1])), XXIII: 23 };
+// Achter deze woorden is een Romeins cijfer een nummer ("Zaal V" = zaal 5), geen vorstennaam.
+const NUMBERED = /^(?:Zaal|Zalen|Sala|Kamer|Deel|Hoofdstuk|Boek|Akte|Scène|Fase|Type)$/;
+const spoken = (s) => s
+  .replace(/(\p{Lu}\p{Ll}+) ([IVX]+)(?![\p{L}\d])/gu, (m, n, r) => (!ROMAN[r] ? m : NUMBERED.test(n) ? `${n} ${ROMAN_NR[r]}` : `${n} de ${ROMAN[r]}`))
+  .replace(/(\d{1,2}:\d{2})\s*[–-]\s*(?=\d{1,2}:\d{2})/g, '$1 tot ')
+  .replace(/\b(\d{1,2}):(\d{2})\b(?:\s*uur\b)?/g, (_, h, m) => (m === '00' ? `${+h} uur` : `${+h} uur ${+m}`))
+  // Alleen losse getallen (jaartallen, zalen): geen datums (2027-04-12) of telefoonnummers.
+  .replace(/(?<![\d-])(\d{1,4})\s*[–-]\s*(?=\d{1,4}(?![\d-]))/g, '$1 tot ')
+  .replace(/\bSS\. /g, 'Santissima ').replace(/\bca\. (?=\d)/g, 'rond ').replace(/\bEUR\b/g, 'euro').replace(/\bbv\. /g, 'bijvoorbeeld ');
+export function speechParts(entity, { makers = '', when = '', nameOf = () => null } = {}) {
+  const clean = (s) => spoken(String(s)
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, (_, id) => nameOf(id.trim()) || id)
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/^##\s+(?:Het verhaal|Meer weten)\s*$/gm, '')
+    .replace(/^##\s+Kijk naar\s*$/gm, 'Kijk naar:')
+    .replace(/^##\s+(.*)$/gm, (_, h) => (/[.?!:]$/.test(h.trim()) ? h.trim() : h.trim() + '.'))
+    .replace(/^\s*[-•]\s+(.*)$/gm, (_, l) => (/[.?!:…]$/.test(l.trim()) ? l : l.trim() + '.'))
+    .replace(/\*+/g, '').replace(/★/g, '').replace(/\s·\s/g, ', ')
+    .replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim());
+  const dot = (s) => (s && !/[.?!:…]["”]?$/.test(s) ? s + '.' : s);
+  const text = String(entity.text || '').replace(/\r/g, '').replace(/^## Route\n[\s\S]*?(?=\n## |(?![\s\S]))/m, '');
+  return [
+    dot(clean([entity.name, makers, when.replace(/^ca\.\s*/, 'rond ')].filter(Boolean).join(', '))),
+    dot(clean(entity.why || entity.summary || '')),
+    ...text.split(/\n\s*\n/).map(b => dot(clean(b))),
+  ].filter(Boolean);
+}
