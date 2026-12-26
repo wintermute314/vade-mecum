@@ -36,7 +36,7 @@ Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het
 | `name` | ja | weergavenaam |
 | `aliases` | nee | andere namen waaronder ze gezocht en herkend wordt, bv. `["Duccio"]` |
 | `summary` | nee | één regel, getoond in lijsten |
-| `text` | nee | uitleg, met lichte opmaak (zie onder) |
+| `text` | nee | uitleg, met lichte opmaak (zie onder). Mag lang zijn: verdeel ze dan in alinea's met `## Kop`. Bij een `museum` of `gebouw` hoort hier de tekst over het gebouw zelf (architectuur, ontstaan); hangen er werken in, dan staat die als **Over dit museum** of **Over dit gebouw** boven de foto's, en blijft een looproute onder `## Route` onder de werken staan. |
 | `attrs` | nee | kenmerken als `{ "sleutel": "waarde" }`. Bekende sleutels per type staan in `schema.json`; andere sleutels mogen en worden gewoon getoond. |
 | `when` | nee | `{ "start": "...", "end": "..." }` in ISO-vorm, zo precies als je weet: `"1308"`, `"1504-01"`, `"2027-04-12"`, `"2027-04-12T09:30"`. Voor een dag: de datum. Voor een werk: datering. Voor een boeking: vertrek en aankomst. |
 | `circa` | nee | `true` als de datering bij benadering is |

@@ -1,6 +1,6 @@
 // Test van de voorleestekst: node tools/test-tekst.mjs
 import assert from 'node:assert/strict';
-import { speechParts } from '../js/text.js';
+import { speechParts, sentences, splitRoute } from '../js/text.js';
 
 const e = { name: 'Buste van Cosimo I', why: 'Een **hertog**.',
   text: '## Kijk naar\nDe [[blik|strenge blik]].\n\n## Het verhaal\nGemaakt in 1546–1548 voor Cosimo I de\' Medici\n\n## Route\nTik op een naam.\n\n- **1** ★ [[a|A]] · zaal\n- **2** [[b|B]]\n\n## Let op\n- Open tot 18:00\n- Dicht om 12:45' };
@@ -17,4 +17,11 @@ assert.equal(say('Open 9:00–18:00 uur, laatste toegang om 17:30 uur.'), 'Open 
 assert.equal(say('Zaal V, paus Leo X.'), 'Zaal 5, paus Leo de Tiende.');
 assert.equal(say('Bel 055-294883 voor 2027-04-12.'), 'Bel 055-294883 voor 2027-04-12.');
 assert.equal(speechParts({ name: 'N', text: 'Van [[cellini]].' }, { nameOf: (id) => ({ cellini: 'Benvenuto Cellini' })[id] })[1], 'Van Benvenuto Cellini.');
+// Lang voorlezen: stukken van enkele zinnen, zonder tekst te verliezen.
+const lang = Array.from({ length: 60 }, (_, i) => `Zin ${i + 1} gaat over de gevel van ca. 1560 en over St. Jan, met "een citaat."`).join(' ');
+const stukken = sentences(lang);
+assert.equal(stukken.join(' '), lang);
+assert.ok(stukken.length > 10 && stukken.every(s => s.length <= 220 && s.startsWith('Zin ')));
+assert.deepEqual(splitRoute('Over het huis.\r\n\r\n## Route\r\n- a\r\n\r\n## Later\r\nMeer.'), { route: '## Route\n- a', body: 'Over het huis.\n\n\n## Later\nMeer.' });
+assert.deepEqual(splitRoute(undefined), { route: '', body: '' });
 console.log('voorleestekst: alles ok');

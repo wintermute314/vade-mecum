@@ -61,6 +61,22 @@ const spoken = (s) => s
   // Alleen losse getallen (jaartallen, zalen): geen datums (2027-04-12) of telefoonnummers.
   .replace(/(?<![\d-])(\d{1,4})\s*[–-]\s*(?=\d{1,4}(?![\d-]))/g, '$1 tot ')
   .replace(/\bSS\. /g, 'Santissima ').replace(/\bca\. (?=\d)/g, 'rond ').replace(/\bEUR\b/g, 'euro').replace(/\bbv\. /g, 'bijvoorbeeld ');
+const ROUTE = /^## Route\n[\s\S]*?(?=\n## |(?![\s\S]))/m;
+// Splitst de looproute van de eigenlijke uitleg.
+export function splitRoute(text) {
+  const t = String(text || '').replace(/\r/g, '');
+  return { route: (ROUTE.exec(t) || [''])[0].trim(), body: t.replace(ROUTE, '').trim() };
+}
+// Knipt een alinea na een zinseinde in stukken van hooguit `max` tekens (een langere zin blijft heel). Sommige stemmen
+// breken een lang stuk tekst halverwege af, en Android weigert stukken van meer dan 4000 tekens.
+export function sentences(part, max = 220) {
+  const out = [];
+  for (const s of part.split(/(?<=\p{L}{3}[.?!…]["”’)]?|\d[.?!…]|[?!…:])\s+(?=["“‘(]?[\p{Lu}\d])/u)) {
+    const last = out.length - 1;
+    if (last >= 0 && out[last].length + s.length < max) out[last] += ' ' + s; else out.push(s);
+  }
+  return out;
+}
 export function speechParts(entity, { makers = '', when = '', nameOf = () => null } = {}) {
   const clean = (s) => spoken(String(s)
     .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, (_, id) => nameOf(id.trim()) || id)
@@ -72,7 +88,7 @@ export function speechParts(entity, { makers = '', when = '', nameOf = () => nul
     .replace(/\*+/g, '').replace(/★/g, '').replace(/\s·\s/g, ', ')
     .replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim());
   const dot = (s) => (s && !/[.?!:…]["”]?$/.test(s) ? s + '.' : s);
-  const text = String(entity.text || '').replace(/\r/g, '').replace(/^## Route\n[\s\S]*?(?=\n## |(?![\s\S]))/m, '');
+  const text = splitRoute(entity.text).body;
   return [
     dot(clean([entity.name, makers, when.replace(/^ca\.\s*/, 'rond ')].filter(Boolean).join(', '))),
     dot(clean(entity.why || entity.summary || '')),
