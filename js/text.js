@@ -47,18 +47,30 @@ export function inline(str, graph, selfId, linked = new Set()) {
 }
 
 // Voorlezen: opmaak → gewone zinnen, per alinea. Dezelfde tekst dient om audio voor het reisbestand te maken.
+// Een looproute ("## Route") is een lijst om op te tikken en wordt niet voorgelezen; "Het verhaal" en "Meer weten"
+// lopen gewoon door na de vorige alinea.
+const ROMAN = { I: 'Eerste', II: 'Tweede', III: 'Derde', IV: 'Vierde', V: 'Vijfde', VI: 'Zesde', VII: 'Zevende', VIII: 'Achtste', IX: 'Negende', X: 'Tiende',
+  XI: 'Elfde', XII: 'Twaalfde', XIII: 'Dertiende', XIV: 'Veertiende', XV: 'Vijftiende', XVI: 'Zestiende', XXIII: 'Drieëntwintigste' };
+const spoken = (s) => s
+  .replace(/(\p{Lu}\p{Ll}+) ([IVX]+)(?![\p{L}\d])/gu, (m, n, r) => (ROMAN[r] ? `${n} de ${ROMAN[r]}` : m))
+  .replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h, m) => (m === '00' ? `${+h} uur` : `${+h} uur ${+m}`))
+  .replace(/(\d)\s*[–-]\s*(?=\d)/g, '$1 tot ')
+  .replace(/\bSS\. /g, 'Santissima ').replace(/\bca\. (?=\d)/g, 'rond ').replace(/\bEUR\b/g, 'euro').replace(/\bbv\. /g, 'bijvoorbeeld ');
 export function speechParts(entity, { makers = '', when = '' } = {}) {
-  const clean = (s) => String(s)
+  const clean = (s) => spoken(String(s)
     .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, '$1')
     .replace(/https?:\/\/\S+/g, '')
+    .replace(/^##\s+(?:Het verhaal|Meer weten)\s*$/gm, '')
+    .replace(/^##\s+Kijk naar\s*$/gm, 'Kijk naar:')
     .replace(/^##\s+(.*)$/gm, (_, h) => (/[.?!:]$/.test(h.trim()) ? h.trim() : h.trim() + '.'))
-    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/^\s*[-•]\s+(.*)$/gm, (_, l) => (/[.?!:…]$/.test(l.trim()) ? l : l.trim() + '.'))
     .replace(/\*+/g, '').replace(/★/g, '').replace(/\s·\s/g, ', ')
-    .replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
-  const dot = (s) => (s && !/[.?!:…]$/.test(s) ? s + '.' : s);
+    .replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim());
+  const dot = (s) => (s && !/[.?!:…]["”]?$/.test(s) ? s + '.' : s);
+  const text = String(entity.text || '').replace(/\r/g, '').replace(/^## Route\n[\s\S]*?(?=\n## |(?![\s\S]))/m, '');
   return [
     dot(clean([entity.name, makers, when.replace(/^ca\.\s*/, 'rond ')].filter(Boolean).join(', '))),
     dot(clean(entity.why || entity.summary || '')),
-    ...String(entity.text || '').replace(/\r/g, '').split(/\n\s*\n/).map(b => dot(clean(b))),
+    ...text.split(/\n\s*\n/).map(b => dot(clean(b))),
   ].filter(Boolean);
 }
