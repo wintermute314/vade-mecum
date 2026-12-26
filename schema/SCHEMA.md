@@ -40,7 +40,7 @@ Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het
 | `attrs` | nee | kenmerken als `{ "sleutel": "waarde" }`. Bekende sleutels per type staan in `schema.json`; andere sleutels mogen en worden gewoon getoond. |
 | `when` | nee | `{ "start": "...", "end": "..." }` in ISO-vorm, zo precies als je weet: `"1308"`, `"1504-01"`, `"2027-04-12"`, `"2027-04-12T09:30"`. Voor een dag: de datum. Voor een werk: datering. Voor een boeking: vertrek en aankomst. |
 | `circa` | nee | `true` als de datering bij benadering is |
-| `geo` | nee | `{ "lat": 43.31, "lng": 11.33 }` |
+| `geo` | nee | `{ "lat": 43.31, "lng": 11.33, "radius": 40 }`: middelpunt van de plaats. `radius` (sinds 1.2, in meter, standaard 20) is ongeveer de halve breedte van het gebouw. **Waar zijn we?** zoekt hiermee de plaats waar je staat, dus vul `geo` in bij elk museum en gebouw met een eigen ingang. |
 | `address` | nee | adres als tekst |
 | `maps` | nee | Google Maps-link. Ontbreekt die, dan maakt de app er een uit `geo`, of uit naam + adres. |
 | `tags` | nee | vrije trefwoorden, doorzoekbaar |

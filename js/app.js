@@ -3,6 +3,7 @@ import * as db from './db.js';
 import { Graph, fold, yearOf, dateOf, timeOf } from './graph.js';
 import { renderText, inline, esc, speechParts } from './text.js';
 import * as voice from './voorlezen.js';
+import { nearest, position } from './locatie.js';
 import { validateTrip } from './validate.js';
 import { migrate } from './migrate.js';
 
@@ -94,18 +95,20 @@ async function render() {
     case 'gids': html = viewGuide(r.q); break;
     case 'praktisch': html = viewPractical(); break;
     case 'e': html = viewEntity(r.arg); break;
+    case 'hier': html = '<h1 class="pt">Waar zijn we?</h1><div id="hier"></div>'; break;
     case 'zoek': html = viewSearch(r.q.get('q') || ''); break;
     case 'reizen': html = await viewTrips(); break;
     default: html = viewHome();
   }
   $main.innerHTML = html;
   bindCommon();
+  if (r.name === 'hier') findHere();
   if (r.name === 'zoek') bindSearch();
   if (r.name === 'reizen') bindTrips();
   if (r.name === 'gids') bindGuide();
   window.scrollTo(0, scrollMem.get(key) || 0);
 }
-const tabFor = (n) => ({ start: 'start', vandaag: 'start', dag: 'schema', schema: 'schema', gids: 'gids', e: 'gids', praktisch: 'praktisch', zoek: 'zoek', reizen: '' }[n] ?? '');
+const tabFor = (n) => ({ start: 'start', vandaag: 'start', hier: 'start', dag: 'schema', schema: 'schema', gids: 'gids', e: 'gids', praktisch: 'praktisch', zoek: 'zoek', reizen: '' }[n] ?? '');
 
 // ---------- Welkom ----------
 function viewWelcome() {
@@ -169,9 +172,39 @@ function viewHome() {
   ].map(([ic, l, h]) => `<a class="tile" href="${h}"><span>${ic}</span>${l}</a>`).join('');
   const quick = (list) => `<div class="qgrid">${list.map(e => `<a class="qitem" href="#/e/${encodeURIComponent(e.id)}"><span class="ic">${icon(e)}</span><span class="nm">${esc(e.name)}</span>${e.priority === 1 ? '<span class="must">★</span>' : ''}</a>`).join('')}</div>`;
   return `${installBox(false)}${dayCard}
+    ${graph.entities.some(e => e.geo && e.type !== 'verblijf') ? '<a class="btn primary here" href="#/hier">📍 Waar zijn we?</a>' : ''}
     <div class="tiles">${tiles}</div>
     ${stays.length ? section('Verblijf', stays.map(s => link(s, `<span class="sm">${esc([fmtWhen(s), s.address].filter(Boolean).join(' · '))}</span>`)).join('')) : ''}
     ${sights.length ? section('Musea en gebouwen', quick(sights)) : ''}`;
+}
+
+// ---------- Waar zijn we? ----------
+const fmtDist = (x) => (x.edge === 0 ? 'hier' : x.edge < 950 ? `${Math.max(10, Math.round(x.edge / 10) * 10)} m` : `${(x.edge / 1000).toLocaleString('nl-BE', { maximumFractionDigits: 1 })} km`);
+async function findHere() {
+  const box = document.getElementById('hier');
+  const show = (html) => {
+    if (!box.isConnected) return;
+    box.innerHTML = html;
+    box.querySelector('[data-again]')?.addEventListener('click', findHere);
+  };
+  const again = '<button class="btn" data-again>Opnieuw zoeken</button>';
+  show('<p class="muted">Locatie zoeken… Binnen kan dat even duren.</p>');
+  let pos;
+  try { pos = await position(); } catch (e) {
+    show(`<p>${e.code === 1 ? 'Vade Mecum mag je locatie niet gebruiken. Sta het toe via het slotje of de instellingen van de app (Machtigingen › Locatie).'
+      : 'De telefoon vindt geen locatie. Kijk of locatie aanstaat, of probeer het bij een raam of buiten.'}</p>${again}`);
+    return;
+  }
+  if (!box.isConnected) return;   // intussen verder gebladerd
+  const { open, near, list } = nearest(graph.entities, pos, pos.accuracy);
+  // De plaats vervangt dit scherm in de geschiedenis, zodat Terug niet opnieuw begint te zoeken.
+  if (open) { toast('📍 ' + open.name); location.replace('#/e/' + encodeURIComponent(open.id)); return; }
+  const { day } = currentDay();
+  const planned = new Set(day ? graph.program(day).map(p => p.entity.id) : []);
+  const rows = [...list].sort((a, b) => near && planned.has(b.entity.id) - planned.has(a.entity.id));
+  show(`<p class="muted">${near ? 'Er ligt meer dan één plaats vlakbij. Tik op de juiste.' : 'Geen plaats uit deze reis in de buurt. Dit is het dichtst bij:'}</p>
+    ${rows.map(x => link(x.entity, `<span class="sm">${fmtDist(x)}${near && planned.has(x.entity.id) ? ' · in het programma' : ''}</span>`)).join('')}
+    <p class="muted small">Locatie op ongeveer ${Math.round(pos.accuracy)} m nauwkeurig. Vade Mecum bewaart of verstuurt ze niet.</p>${again}`);
 }
 
 // ---------- Schema ----------

@@ -84,7 +84,7 @@
     "attrs": "object met kenmerken",
     "when": "{start, end} ISO-datum of jaartal",
     "circa": "boolean",
-    "geo": "{lat, lng}",
+    "geo": "{lat, lng, radius in meter (sinds 1.2)}",
     "address": "tekst",
     "maps": "Google Maps-url",
     "tags": "lijst",

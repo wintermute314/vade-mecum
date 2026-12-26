@@ -8,7 +8,7 @@ Vade Mecum is een persoonlijke reisgids voor de gsm (Android, Chrome). Per reis 
 2. Tik op de reisnaam bovenaan › **Reis importeren** en kies het `.reis.json`-bestand (bv. uit Drive). Of deel het bestand vanuit Drive, WhatsApp of Bestanden met **Vade Mecum** (werkt zodra de app geïnstalleerd is). Lukt de import niet, dan toont de app waarom, met onderaan de app- en browserversie.
 3. Daarna werkt alles offline. Opnieuw importeren met dezelfde `trip.id` vervangt de reis.
 
-Schermen: **Start** (vandaag + snel naar musea, verblijf, boekingen), **Dagen** (schema, veeg tussen dagen), **Gids** (alle fiches met filters op type, periode, plaats en dag, plus een tijdlijn), **Praktisch** (verblijf, boekingen, documenten, contacten), en zoeken over alle tekst. Een museum of gebouw met minstens drie werken met foto toont bovendien een fotorooster: tik op een kleine foto voor de uitleg. Met **Lees voor** hoor je de uitleg: met audio uit het reisbestand (ook met het scherm uit), of anders met de Nederlandse stem van de telefoon.
+Schermen: **Start** (vandaag, **Waar zijn we?** dat de plaats opent waar je staat, en snel naar musea, verblijf, boekingen), **Dagen** (schema, veeg tussen dagen), **Gids** (alle fiches met filters op type, periode, plaats en dag, plus een tijdlijn), **Praktisch** (verblijf, boekingen, documenten, contacten), en zoeken over alle tekst. Een museum of gebouw met minstens drie werken met foto toont bovendien een fotorooster: tik op een kleine foto voor de uitleg. Met **Lees voor** hoor je de uitleg: met audio uit het reisbestand (ook met het scherm uit), of anders met de Nederlandse stem van de telefoon.
 
 ## Architectuur
 
@@ -17,6 +17,7 @@ index.html              app-schil, tabbalk, overlays
 css/app.css             mobiele opmaak, licht en donker
 js/app.js               routes (#/start, #/dag/…, #/e/…, #/gids, #/zoek, #/reizen) en schermen
 js/graph.js             de reis als graph in het geheugen: knopen, relaties in beide richtingen, zoekindex, naamherkenning
+js/locatie.js           Waar zijn we?: dichtstbijzijnde fiches bij de positie van de telefoon
 js/voorlezen.js         voorlezen: ingesproken audio uit het reisbestand, of de stem van de telefoon
 js/text.js              tekstopmaak met [[id]]-links en automatische naamlinks
 js/db.js                IndexedDB: reizen, bijlagen, notities en foto's (Blob), lokaal op het toestel
@@ -40,7 +41,7 @@ Het datamodel is een graph, maar er is geen graph-database nodig. Een reis heeft
 
 ## Schema en versies
 
-Zie [schema/SCHEMA.md](schema/SCHEMA.md). Kort: `schemaVersion` 1.x is altijd achterwaarts compatibel; een nieuwe module (zoals Route) komt erbij als een volgende minor-versie. Schema 1.1 voegde foto's van het web toe (zie "Foto's" in SCHEMA.md). Schema 1.2 voegde ingesproken uitleg toe (`audio`). Schema 1.2 voegde ingesproken uitleg toe (`audio`). De app toont onbekende types en relaties algemeen in plaats van te weigeren.
+Zie [schema/SCHEMA.md](schema/SCHEMA.md). Kort: `schemaVersion` 1.x is altijd achterwaarts compatibel; een nieuwe module (zoals Route) komt erbij als een volgende minor-versie. Schema 1.1 voegde foto's van het web toe (zie "Foto's" in SCHEMA.md). Schema 1.2 voegde ingesproken uitleg (`audio`) en `geo.radius` toe. De app toont onbekende types en relaties algemeen in plaats van te weigeren.
 
 ## Lokaal draaien
 
