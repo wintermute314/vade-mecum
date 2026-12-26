@@ -61,9 +61,9 @@ const spoken = (s) => s
   // Alleen losse getallen (jaartallen, zalen): geen datums (2027-04-12) of telefoonnummers.
   .replace(/(?<![\d-])(\d{1,4})\s*[–-]\s*(?=\d{1,4}(?![\d-]))/g, '$1 tot ')
   .replace(/\bSS\. /g, 'Santissima ').replace(/\bca\. (?=\d)/g, 'rond ').replace(/\bEUR\b/g, 'euro').replace(/\bbv\. /g, 'bijvoorbeeld ');
-export function speechParts(entity, { makers = '', when = '' } = {}) {
+export function speechParts(entity, { makers = '', when = '', nameOf = () => null } = {}) {
   const clean = (s) => spoken(String(s)
-    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, (_, id) => nameOf(id.trim()) || id)
     .replace(/https?:\/\/\S+/g, '')
     .replace(/^##\s+(?:Het verhaal|Meer weten)\s*$/gm, '')
     .replace(/^##\s+Kijk naar\s*$/gm, 'Kijk naar:')

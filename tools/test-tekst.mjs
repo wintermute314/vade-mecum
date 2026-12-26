@@ -16,4 +16,5 @@ const say = (text) => speechParts({ name: 'N', text })[1];
 assert.equal(say('Open 9:00–18:00 uur, laatste toegang om 17:30 uur.'), 'Open 9 uur tot 18 uur, laatste toegang om 17 uur 30.');
 assert.equal(say('Zaal V, paus Leo X.'), 'Zaal 5, paus Leo de Tiende.');
 assert.equal(say('Bel 055-294883 voor 2027-04-12.'), 'Bel 055-294883 voor 2027-04-12.');
+assert.equal(speechParts({ name: 'N', text: 'Van [[cellini]].' }, { nameOf: (id) => ({ cellini: 'Benvenuto Cellini' })[id] })[1], 'Van Benvenuto Cellini.');
 console.log('voorleestekst: alles ok');

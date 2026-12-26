@@ -643,7 +643,7 @@ function viewEntity(id) {
     ...days.map(d => `<a class="chip on" href="#/dag/${encodeURIComponent(d.id)}">📅 ${shortDate(d.when.start)}</a>`),
     m && `<a class="btn sm tb" href="${esc(m)}" target="_blank" rel="noopener" aria-label="Kaart">🧭<span class="lbl"> Kaart</span></a>`,
     tel && `<a class="btn sm tb" href="tel:${esc(tel)}" aria-label="Bellen">📞<span class="lbl"> Bellen</span></a>`,
-    (e.audio || e.why || e.text) && `<button class="btn sm tb" data-read="${esc(e.id)}">${readLabel(e.id)}</button>`,
+    (e.audio || e.why || e.summary || e.text) && `<button class="btn sm tb" data-read="${esc(e.id)}">${readLabel(e.id)}</button>`,
     e.attrs?.website && `<a class="ibtn" href="${esc(e.attrs.website)}" target="_blank" rel="noopener" aria-label="Website" title="Website">🌐</a>`,
     `<a class="ibtn" data-claude="${esc(e.id)}" href="${esc(claudeUrl(e))}" target="_blank" rel="noopener" aria-label="Vraag Claude" title="Vraag Claude">${ICON_CLAUDE}</a>`,
     `<button class="ibtn" data-gemini="${esc(e.id)}" aria-label="Vraag Gemini" title="Vraag Gemini">${ICON_GEMINI}</button>`,
@@ -721,7 +721,7 @@ async function readAloud(id) {
   if (blob) {
     try { await voice.playAudio({ id, title: e.name, artist: makersOf(e), album: graph.trip.title, src: objUrl('att:' + graph.trip.id + '/' + e.audio, blob) }); return; } catch { /* dan met de stem van de telefoon */ }
   }
-  const ok = await voice.speak({ id, title: e.name, parts: speechParts(e, { makers: makersOf(e), when: ['werk', 'gebouw'].includes(e.type) ? fmtWhen(e) : '' }) });
+  const ok = await voice.speak({ id, title: e.name, parts: speechParts(e, { makers: makersOf(e), when: ['werk', 'gebouw'].includes(e.type) ? fmtWhen(e) : '', nameOf: (x) => graph.get(x)?.name }) });
   if (!ok) toast('Geen Nederlandse stem gevonden. Installeer ze via Instellingen › zoek “tekst-naar-spraak”.', 7000);
 }
 // Balk boven de tabs zolang er voorgelezen wordt: zo kun je verder bladeren en toch stoppen.

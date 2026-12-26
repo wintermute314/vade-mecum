@@ -46,7 +46,7 @@ Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het
 | `tags` | nee | vrije trefwoorden, doorzoekbaar |
 | `attachments` | nee | lijst bijlage-id's die bij deze entiteit horen |
 | `image` | nee | foto bovenaan de fiche: de id van een bijlage (afbeelding), of sinds 1.1 een foto van het web als object (zie **Foto's** hieronder) |
-| `audio` | nee | sinds 1.2: de id van een bijlage met ingesproken uitleg (`audio/webm`, `audio/mpeg`, ...). De knop **Lees voor** speelt die af, ook met het scherm uit. Zonder `audio` leest de stem van de telefoon `why` en `text` voor. |
+| `audio` | nee | sinds 1.2: de id van een bijlage met ingesproken uitleg (`audio/webm`, `audio/mpeg`, ...). De knop **Lees voor** speelt die af, ook met het scherm uit. Zonder `audio` leest de stem van de telefoon `why` (of anders `summary`) en `text` voor. De app controleert niet of de audio bij de tekst past: neem alleen audio op van de huidige tekst. Een import vervangt alle audio van de vorige versie. |
 | `why` | nee | **waarom** dit in de reis zit: waarom je dit werk wil zien, waarom dit restaurant. Komt in een opvallend kader op de fiche en bij elk werk in de lijst "Te zien" van een museum. |
 | `priority` | nee | `1` = moet je zien, `2` = graag, `3` = als er tijd is. Sorteert "Te zien" en het startscherm. |
 | `codes` | nee | lijst `{ "label": "Toegangsticket", "value": "…", "format": "qr" }`. De app tekent de QR-code zelf (offline) en toont hem schermvullend om aan een balie te scannen. `format` is `qr` (standaard) of `tekst`. Heb je enkel een afbeelding van de QR, zet die dan als bijlage. |
