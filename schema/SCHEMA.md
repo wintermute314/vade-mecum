@@ -1,4 +1,4 @@
-# Reisdatabase (reisdb) — schema 1.1
+# Reisdatabase (reisdb) — schema 1.2
 
 Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het lokaal op de telefoon en bouwt er een graph van: **entiteiten** (knopen) en **relaties** (pijlen). Dit document is de bron voor wie (of welke skill) een reisbestand maakt. De machineleesbare versie staat in [`schema.json`](schema.json), de structuurcontrole in [`reisdb.schema.json`](reisdb.schema.json).
 
@@ -7,7 +7,7 @@ Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het
 ```json
 {
   "format": "reisdb",
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "modules": ["kern", "cultuur"],
   "trip": { "id": "siena-2027", "title": "Siena", "start": "2027-04-12", "end": "2027-04-14" },
   "entities": [ { "id": "duccio", "type": "persoon", "name": "Duccio di Buoninsegna" } ],
@@ -46,6 +46,7 @@ Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het
 | `tags` | nee | vrije trefwoorden, doorzoekbaar |
 | `attachments` | nee | lijst bijlage-id's die bij deze entiteit horen |
 | `image` | nee | foto bovenaan de fiche: de id van een bijlage (afbeelding), of sinds 1.1 een foto van het web als object (zie **Foto's** hieronder) |
+| `audio` | nee | sinds 1.2: de id van een bijlage met ingesproken uitleg (`audio/webm`, `audio/mpeg`, ...). De knop **Lees voor** speelt die af, ook met het scherm uit. Zonder `audio` leest de stem van de telefoon `why` en `text` voor. |
 | `why` | nee | **waarom** dit in de reis zit: waarom je dit werk wil zien, waarom dit restaurant. Komt in een opvallend kader op de fiche en bij elk werk in de lijst "Te zien" van een museum. |
 | `priority` | nee | `1` = moet je zien, `2` = graag, `3` = als er tijd is. Sorteert "Te zien" en het startscherm. |
 | `codes` | nee | lijst `{ "label": "Toegangsticket", "value": "…", "format": "qr" }`. De app tekent de QR-code zelf (offline) en toont hem schermvullend om aan een balie te scannen. `format` is `qr` (standaard) of `tekst`. Heb je enkel een afbeelding van de QR, zet die dan als bijlage. |
@@ -150,7 +151,7 @@ Relaties: `ligt-in`, `gepland-op`, `overnachting` (dag → verblijf), `hoort-bij
 
 Relaties: `maakte` (persoon → werk/gebouw, `attrs.rol`), `opdrachtgever-van`, `hangt-in` (werk → museum/gebouw), `leerling-van`, `beinvloed-door`, `illustreert` (werk → idee/stroming), `behoort-tot` (→ stroming/periode), `beeldt-af`, `tijdens` (gebeurtenis → periode), `werkte-in`.
 
-### Route (gepland, nog niet in 1.1)
+### Route (gepland, nog niet in 1.2)
 
 Voor bv. een fietstocht: types `etappe` en `track` (GPX als bijlage), relaties `start-in`, `eindigt-in`, `volgt-op`, en een kaart- en hoogteprofielweergave. Komt als schema 1.2.
 

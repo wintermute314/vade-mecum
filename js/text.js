@@ -45,3 +45,20 @@ export function inline(str, graph, selfId, linked = new Set()) {
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
   return s.replace(/\u0001(\d+)\u0002/g, (_, i) => tokens[+i]);
 }
+
+// Voorlezen: opmaak → gewone zinnen, per alinea. Dezelfde tekst dient om audio voor het reisbestand te maken.
+export function speechParts(entity, { makers = '', when = '' } = {}) {
+  const clean = (s) => String(s)
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/^##\s+(.*)$/gm, (_, h) => (/[.?!:]$/.test(h.trim()) ? h.trim() : h.trim() + '.'))
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/\*+/g, '').replace(/★/g, '').replace(/\s·\s/g, ', ')
+    .replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  const dot = (s) => (s && !/[.?!:…]$/.test(s) ? s + '.' : s);
+  return [
+    dot(clean([entity.name, makers, when.replace(/^ca\.\s*/, 'rond ')].filter(Boolean).join(', '))),
+    dot(clean(entity.why || entity.summary || '')),
+    ...String(entity.text || '').replace(/\r/g, '').split(/\n\s*\n/).map(b => dot(clean(b))),
+  ].filter(Boolean);
+}

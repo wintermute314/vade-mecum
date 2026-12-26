@@ -1,7 +1,7 @@
 {
   "$comment": "Machineleesbare schemabeschrijving van een reisdatabase (reisdb). Zie SCHEMA.md voor uitleg en regels.",
   "format": "reisdb",
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "modules": {
     "kern": {
       "version": "1.0",
@@ -90,6 +90,7 @@
     "tags": "lijst",
     "attachments": "lijst bijlage-id's",
     "image": "bijlage-id van een afbeelding, of een foto van het web: {url, page, file, author, license, licenseUrl, source, caption} (sinds 1.1)",
+    "audio": "bijlage-id van ingesproken uitleg (audio/webm, audio/mpeg, ...) voor de knop Lees voor (sinds 1.2)",
     "codes": "lijst {label, value, format: qr|tekst}",
     "sensitive": "lijst attr-sleutels die gemaskeerd worden"
   },
