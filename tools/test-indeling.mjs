@@ -1,6 +1,6 @@
 // Test van de museumindeling: node tools/test-indeling.mjs
 import assert from 'node:assert/strict';
-import { placeOf, groupWorks } from '../js/indeling.js';
+import { placeOf, groupWorks, placeKey, inPlace } from '../js/indeling.js';
 
 const place = (attrs, entity) => { const { nr, star, path, text } = placeOf({ attrs }, entity); return [nr, star, path, text]; };
 // Oudere bestanden: alleen `zaal`.
@@ -31,4 +31,7 @@ assert.deepEqual(shape([w('a', { zaal: '4 · A12' }), w('b', { zaal: '9 · A11' 
 // Te weinig bekend: geen groepen.
 assert.equal(groupWorks([w('a', { zaal: 'A1' }), w('b', {}), w('c', {})]), null);
 assert.equal(groupWorks([w('a', { zaal: 'A1' })]), null);
+// Springen naar een zaal: hoofdletters tellen niet, een ruimere plek vindt haar zalen, "Zaal 1" vindt "Zaal 11" niet.
+assert.equal(placeKey(['Denon', 'Zaal 1']), 'denon|zaal 1');
+assert.ok(inPlace('denon|zaal 1', 'denon') && inPlace('denon', 'denon') && !inPlace('zaal 11', 'zaal 1'));
 console.log('museumindeling: alles ok');

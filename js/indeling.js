@@ -19,6 +19,10 @@ export function placeOf(rel, entity) {
   return { nr, star: !!m?.[2], path, text: path.join(' · ') || zaal };
 }
 
+// Sleutel van een plek, om vanaf een werk naar zijn zaal te springen. Een kortere sleutel is een ruimere plek.
+export const placeKey = (path) => path.map(p => p.toLowerCase()).join('|');
+export const inPlace = (key, target) => key === target || key.startsWith(target + '|');
+
 const least = (list) => list.reduce((a, w) => Math.min(a, w.place.nr ?? Infinity), Infinity);
 const byNr = (a, b) => (a === b ? 0 : a - b);   // Infinity - Infinity is NaN
 const byWork = (a, b) => byNr(a.place.nr ?? Infinity, b.place.nr ?? Infinity) || (a.entity.priority || 9) - (b.entity.priority || 9);

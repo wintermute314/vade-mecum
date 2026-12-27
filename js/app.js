@@ -4,11 +4,11 @@ import { Graph, fold, yearOf, dateOf, timeOf } from './graph.js';
 import { renderText, inline, esc, speechParts, splitRoute, fullText } from './text.js';
 import * as voice from './voorlezen.js';
 import { nearest, position } from './locatie.js';
-import { placeOf, groupWorks } from './indeling.js';
+import { placeOf, groupWorks, placeKey, inPlace } from './indeling.js';
 import { validateTrip } from './validate.js';
 import { migrate } from './migrate.js';
 
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.6.1';
 const LS_ACTIVE = 'reisapp.active', LS_TODAY = 'reisapp.today', LS_SIZE = 'reisapp.size';
 let installPrompt = null;
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -83,6 +83,14 @@ function parseHash() {
   return { name: parts[0], arg: parts[1], q: new URLSearchParams(qs || '') };
 }
 
+// Van een werk naar zijn zaal in de museumfiche. Na een tik altijd naar de zaal; met Terug naar waar je gebleven was.
+let jumping = false;
+function jumpToPlace(plek) {
+  const el = [...$main.querySelectorAll('[data-plek]')].find(x => inPlace(x.dataset.plek, plek));
+  if (!el) { window.scrollTo(0, 0); return; }
+  el.scrollIntoView({ block: 'start' });
+  el.classList.add('found');
+}
 async function render() {
   const r = parseHash();
   const key = location.hash;
@@ -107,7 +115,9 @@ async function render() {
   if (r.name === 'zoek') bindSearch();
   if (r.name === 'reizen') bindTrips();
   if (r.name === 'gids') bindGuide();
-  window.scrollTo(0, scrollMem.get(key) || 0);
+  const plek = r.name === 'e' && r.q.get('plek');
+  if (plek && (jumping || !scrollMem.has(key))) jumpToPlace(plek); else window.scrollTo(0, scrollMem.get(key) || 0);
+  jumping = false;
 }
 const tabFor = (n) => ({ start: 'start', vandaag: 'start', hier: 'start', dag: 'schema', schema: 'schema', gids: 'gids', e: 'gids', praktisch: 'praktisch', zoek: 'zoek', reizen: '' }[n] ?? '');
 
@@ -427,12 +437,14 @@ function credit(r) {
   const src = r.page ? `<a href="${esc(r.page)}" target="_blank" rel="noopener">${esc(r.source || 'bron')}</a>` : esc(r.source || '');
   return [r.author ? 'Foto: ' + esc(r.author) : '', lic, src].filter(Boolean).join(' · ');
 }
+// Verhouding van elke al getoonde foto: zo houdt de fiche bij Terug meteen plaats vrij en klopt de scrollpositie.
+const heroRatio = new Map();
 function heroBlock(e) {
   const a = photoAttrs(e);
   if (!a) return '';
   const r = !myPhotos.has(e.id) && remoteImage(e);
   const cap = myPhotos.has(e.id) ? 'Eigen foto' : r ? [r.caption ? esc(r.caption) : '', credit(r)].filter(Boolean).join('<br>') : '';
-  return `<figure class="hero${e.type === 'persoon' ? ' portrait' : ''}"><img ${a} alt="${esc((r && r.caption) || e.name)}" data-zoom>${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
+  return `<figure class="hero${e.type === 'persoon' ? ' portrait' : ''}"><img ${a} data-hero="${esc(a)}"${e.type !== 'persoon' && heroRatio.has(a) ? ` style="aspect-ratio:${heroRatio.get(a)}"` : ''} alt="${esc((r && r.caption) || e.name)}" data-zoom>${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
 }
 async function loadImg(img) {
   const holder = img.closest('figure');
@@ -582,6 +594,13 @@ async function importNotes(text) {
 const PRIO = { 1: '★ Moet je zien', 2: 'Graag zien', 3: 'Als er tijd is' };
 const names = (list) => list.map(x => `<a class="ref" href="#/e/${encodeURIComponent(x.entity.id)}">${esc(x.entity.name)}</a>`).join(', ');
 // Kerngegevens: afgeleid uit velden én relaties, zodat een werk meteen titel, maker, datering en plaats toont.
+// Zaal, verdieping, vleugel…: elk deel springt naar die groep werken in de museumfiche, als die lijst gegroepeerd is.
+function placeLinks(e, { entity: museum, rel }) {
+  const { path, text } = placeOf(rel, e);
+  if (!text) return '';
+  if (!path.length || !groupWorks(graph.related(museum.id, 'hangt-in', 'in'))) return ' · ' + esc(text);
+  return path.map((p, i) => ` · <a class="ref" data-jump href="#/e/${encodeURIComponent(museum.id)}?plek=${encodeURIComponent(placeKey(path.slice(0, i + 1)))}">${esc(p)}</a>`).join('');
+}
 function facts(e) {
   const rows = [];
   const add = (k, v) => { if (v) rows.push([k, v]); };
@@ -589,7 +608,7 @@ function facts(e) {
   if (makers.length) add(e.type === 'gebouw' ? 'Ontwerp' : 'Maker', makers.map(m => `<a class="ref" href="#/e/${encodeURIComponent(m.entity.id)}">${esc(m.entity.name)}</a>${m.rel.attrs?.rol ? ` <span class="muted">(${esc(m.rel.attrs.rol)})</span>` : ''}`).join(', '));
   add(['verblijf', 'boeking', 'restaurant', 'notitie'].includes(e.type) ? 'Wanneer' : 'Datering', e.type !== 'dag' && esc(fmtWhen(e)));
   const where = graph.related(e.id, 'hangt-in');
-  if (where.length) add('Te zien in', where.map(w => `<a class="ref" href="#/e/${encodeURIComponent(w.entity.id)}">${esc(w.entity.name)}</a>${placeOf(w.rel).text ? ` · ${esc(placeOf(w.rel).text)}` : ''}`).join('<br>'));
+  if (where.length) add('Te zien in', where.map(w => `<a class="ref" href="#/e/${encodeURIComponent(w.entity.id)}">${esc(w.entity.name)}</a>${placeLinks(e, w)}`).join('<br>'));
   const inn = graph.related(e.id, 'ligt-in');
   if (inn.length) add('Ligt in', names(inn));
   const patron = graph.related(e.id, 'opdrachtgever-van', 'in');
@@ -644,15 +663,15 @@ function photoGrid(works) {
     const badge = [nr, s && '★'].filter(Boolean).join(' ');
     return `<a class="pcell" href="#/e/${encodeURIComponent(e.id)}"><span class="pic"><span class="ph" aria-hidden="true">${icon(e)}</span>${pa ? `<img ${pa} alt="" loading="lazy">` : ''}${badge ? `<span class="pnum${s ? ' star' : ''}">${badge}</span>` : ''}</span><span class="pnm">${esc(e.name)}</span>${path.length ? `<span class="ppl">${esc(path[path.length - 1])}</span>` : ''}</a>`;
   }).join('');
-  return section("Overzicht in foto's", `<p class="muted small pgrid-tip">Tik op een foto voor de uitleg.${anyStar ? ' ★ = zeker zien.' : ''}</p><div class="pgrid">${cells}</div>`);
+  return section("Overzicht in foto's", `<p class="muted small pgrid-tip">Tik op een foto voor de uitleg.${ordered[0].place.nr ? ' De nummers volgen de looproute.' : ''}${anyStar ? ' ★ = zeker zien.' : ''}</p><div class="pgrid">${cells}</div>`);
 }
 
 // "Te zien": per vleugel, verdieping, zaal… voor zover dat bekend is, anders één lijst op prioriteit.
 function worksList(inFile, byPriority) {
   if (!inFile.length) return '';
   const groups = groupWorks(inFile);
-  const body = groups ? groups.map(g => `<div class="grp"><h3 class="grp-h">${esc(g.name)} <span class="muted">${g.count}</span></h3>${g.rooms.map(r =>
-    `${r.name ? `<h4 class="grp-r">${esc(r.name)}</h4>` : ''}${r.works.map(w => workCard(w.entity, w.rel, w.place)).join('')}`).join('')}</div>`).join('')
+  const body = groups ? groups.map(g => `<div class="grp" data-plek="${esc(placeKey(g.rooms[0].works[0].place.path.slice(0, 1)))}"><h3 class="grp-h">${esc(g.name)}${g.count > 5 ? ` <span class="muted">${g.count} werken</span>` : ''}</h3>${g.rooms.map(r =>
+    `${r.name ? `<h4 class="grp-r" data-plek="${esc(placeKey(r.works[0].place.path))}">${esc(r.name)}</h4>` : ''}${r.works.map(w => workCard(w.entity, w.rel, w.place)).join('')}`).join('')}</div>`).join('')
     : byPriority.map(w => workCard(w.entity, w.rel)).join('');
   return section(`Te zien (${inFile.length})`, body);
 }
@@ -880,6 +899,7 @@ function bindCommon() {
     const kids = [...tb.children];
     if (kids.length && kids.some(k => top(k) > top(kids[0]) + 4)) tb.classList.add('compact');
   });
+  $main.querySelectorAll('a[data-jump]').forEach(a => a.addEventListener('click', () => { jumping = true; }));
   bindNotes();
   $main.querySelectorAll('[data-act="clear-today"]').forEach(b => b.addEventListener('click', () => { ls.set(LS_TODAY, null); render(); toast('Echte datum'); }));
   $main.querySelectorAll('.reveal').forEach(b => b.addEventListener('click', async () => {
@@ -898,6 +918,7 @@ function bindCommon() {
     v.querySelector('.cv-value').textContent = (c.format || 'qr') === 'qr' ? c.value : '';
     v.hidden = false;
   }));
+  $main.querySelectorAll('img[data-hero]').forEach(i => i.addEventListener('load', () => { if (i.naturalHeight) heroRatio.set(i.dataset.hero, `${i.naturalWidth}/${i.naturalHeight}`); }));
   $main.querySelectorAll('img[data-att], img[data-photo], img[data-my]').forEach(loadImg);
   $main.querySelectorAll('img[data-zoom]').forEach(img => img.addEventListener('click', () => {
     if (!img.src) return;
