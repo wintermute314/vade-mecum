@@ -1,4 +1,4 @@
-# Reisdatabase (reisdb) — schema 1.2
+# Reisdatabase (reisdb) — schema 1.3
 
 Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het lokaal op de telefoon en bouwt er een graph van: **entiteiten** (knopen) en **relaties** (pijlen). Dit document is de bron voor wie (of welke skill) een reisbestand maakt. De machineleesbare versie staat in [`schema.json`](schema.json), de structuurcontrole in [`reisdb.schema.json`](reisdb.schema.json).
 
@@ -7,7 +7,7 @@ Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het
 ```json
 {
   "format": "reisdb",
-  "schemaVersion": "1.2",
+  "schemaVersion": "1.3",
   "modules": ["kern", "cultuur"],
   "trip": { "id": "siena-2027", "title": "Siena", "start": "2027-04-12", "end": "2027-04-14" },
   "entities": [ { "id": "duccio", "type": "persoon", "name": "Duccio di Buoninsegna" } ],
@@ -37,6 +37,7 @@ Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het
 | `aliases` | nee | andere namen waaronder ze gezocht en herkend wordt, bv. `["Duccio"]` |
 | `summary` | nee | één regel, getoond in lijsten |
 | `text` | nee | uitleg, met lichte opmaak (zie onder). Mag lang zijn: verdeel ze dan in alinea's met `## Kop`. Bij een `museum` of `gebouw` hoort hier de tekst over het gebouw zelf (architectuur, ontstaan); hangen er werken in, dan staat die als **Over dit museum** of **Over dit gebouw** boven de foto's, en blijft een looproute onder `## Route` onder de werken staan. |
+| `history` | nee | sinds 1.3: korte geschiedenis van een bezochte plek, los van `text` (zie **Geschiedenis van een plek**) |
 | `attrs` | nee | kenmerken als `{ "sleutel": "waarde" }`. Bekende sleutels per type staan in `schema.json`; andere sleutels mogen en worden gewoon getoond. |
 | `when` | nee | `{ "start": "...", "end": "..." }` in ISO-vorm, zo precies als je weet: `"1308"`, `"1504-01"`, `"2027-04-12"`, `"2027-04-12T09:30"`. Voor een dag: de datum. Voor een werk: datering. Voor een boeking: vertrek en aankomst. |
 | `circa` | nee | `true` als de datering bij benadering is |
@@ -46,7 +47,7 @@ Eén reis = één JSON-bestand (`*.reis.json`). De app leest het in, bewaart het
 | `tags` | nee | vrije trefwoorden, doorzoekbaar |
 | `attachments` | nee | lijst bijlage-id's die bij deze entiteit horen |
 | `image` | nee | foto bovenaan de fiche: de id van een bijlage (afbeelding), of sinds 1.1 een foto van het web als object (zie **Foto's** hieronder) |
-| `audio` | nee | sinds 1.2: de id van een bijlage met ingesproken uitleg (`audio/webm`, `audio/mpeg`, ...). De knop **Lees voor** speelt die af, ook met het scherm uit. Zonder `audio` leest de stem van de telefoon `why` (of anders `summary`) en `text` voor. De app controleert niet of de audio bij de tekst past: neem alleen audio op van de huidige tekst. Een import vervangt alle audio van de vorige versie. |
+| `audio` | nee | sinds 1.2: de id van een bijlage met ingesproken uitleg (`audio/webm`, `audio/mpeg`, ...). De knop **Lees voor** speelt die af, ook met het scherm uit. Zonder `audio` leest de stem van de telefoon `why` (of anders `summary`), `history` en `text` voor. De app controleert niet of de audio bij de tekst past: neem alleen audio op van de huidige tekst. Een import vervangt alle audio van de vorige versie. |
 | `why` | nee | **waarom** dit in de reis zit: waarom je dit werk wil zien, waarom dit restaurant. Komt in een opvallend kader op de fiche en bij elk werk in de lijst "Te zien" van een museum. |
 | `priority` | nee | `1` = moet je zien, `2` = graag, `3` = als er tijd is. Sorteert "Te zien" en het startscherm. |
 | `codes` | nee | lijst `{ "label": "Toegangsticket", "value": "…", "format": "qr" }`. De app tekent de QR-code zelf (offline) en toont hem schermvullend om aan een balie te scannen. `format` is `qr` (standaard) of `tekst`. Heb je enkel een afbeelding van de QR, zet die dan als bijlage. |
@@ -102,14 +103,37 @@ Welke foto kies je?
 ## Relatie
 
 ```json
-{ "from": "maesta-duccio", "type": "hangt-in", "to": "museo-opera", "attrs": { "zaal": "Sala di Duccio" }, "note": "sinds 1878" }
+{ "from": "maesta-duccio", "type": "hangt-in", "to": "museo-opera", "attrs": { "plek": ["1e verdieping", "Sala di Duccio"] }, "note": "sinds 1878" }
 ```
 
 Een relatie heeft een richting en twee leesrichtingen: op de fiche van *from* staat het `label` ("hangt in"), op de fiche van *to* het `inverse`-label ("collectie"). Je schrijft elke relatie dus maar één keer. Symmetrische relaties (`zie-ook`, `familie-van`, `dichtbij`) lezen in beide richtingen hetzelfde.
 
-Begint `zaal` bij `hangt-in` met een getal, gevolgd door ` · ` (bv. `"3 ★ · A11"`), dan geldt dat als nummer in de looproute: het staat op de foto in het fotorooster en bepaalt daar de volgorde. `★` betekent "zeker zien".
+### Waar een werk hangt: `plek` en `nr` (sinds 1.3)
 
-Het dagprogramma is gewoon een relatie `gepland-op` naar een `dag`, met `attrs.tijd` (bv. `"10:00"`) en/of `attrs.volgorde`. Een boeking met een datum in `when.start` verschijnt ook vanzelf op die dag.
+Zet bij `hangt-in` in `attrs.plek` wat je weet over de plaats van het werk, als lijst van **groot naar klein**. Er zijn geen vaste niveaus: vleugel, verdieping, afdeling, zaal, kapel, tuin, ... Weet je alleen de vleugel, dan volstaat die. Weet je niets, laat `plek` dan weg.
+
+```json
+{ "from": "mona-lisa",  "type": "hangt-in", "to": "louvre", "attrs": { "plek": ["Denon-vleugel", "1e verdieping", "Zaal 711"], "nr": 3 } }
+{ "from": "hammurabi",  "type": "hangt-in", "to": "louvre", "attrs": { "plek": ["Richelieu-vleugel"] } }
+```
+
+- De app groepeert de lijst **Te zien** volgens `plek`: het eerste niveau wordt een kop, de rest een tussenkop. Dat gebeurt zodra van minstens de helft van de werken iets bekend is. Werken zonder plek staan dan achteraan onder "Plaats niet bekend".
+- Schrijf elk niveau voluit, zoals het op het scherm mag staan (`"Zaal 711"`, niet `"711"`), en binnen één museum telkens gelijk en in dezelfde volgorde van niveaus.
+- `nr` is het volgnummer in de looproute (geheel getal vanaf 1). Het staat op de foto in het fotorooster en bepaalt de volgorde, ook die van de groepen. Zonder `nr` geldt de volgorde van de relaties in het bestand. "Zeker zien" (★) komt van `priority: 1` op het werk.
+- **Ouder veld `zaal`** (één tekst) blijft werken. Zonder `plek` wordt `zaal` de groep, en een getal vooraan gevolgd door ` · ` (bv. `"3 ★ · A11"`) geldt als routenummer: dat wordt nummer 3 in "Zaal A11", met ★ voor "zeker zien". Staan `plek` en `zaal` er allebei, dan telt `plek`.
+
+### Geschiedenis van een plek: `history` (sinds 1.3)
+
+De korte geschiedenis van een plek die je bezoekt (stad, klooster, kerk, paleis, plein, ...) staat in `history`, met dezelfde opmaak als `text`. Ze krijgt op de fiche een eigen blok **Geschiedenis**, los van `text`. Is er in een klooster een museum, dan gaat `history` dus over het klooster en `text` over het museum en wat je er ziet. Zet zelf geen kop "Geschiedenis" bovenaan, dat doet de app; tussenkoppen (`## Kop`) mogen wel.
+
+```json
+{ "id": "siena", "type": "plaats", "name": "Siena", "attrs": { "soort": "stad" },
+  "summary": "Middeleeuwse stadstaat in Toscane.",
+  "history": "Siena was in de 13e eeuw een rijke bankstad. ..." }
+```
+
+- **Lees voor** leest `why`, dan `history`, dan `text`. Neem je `audio` op, dan hoort de geschiedenis daar dus ook in.
+- Steden (`plaats` met `attrs.soort: "stad"`) met `history` of `text` staan op het startscherm, in de volgorde waarin je er volgens het dagprogramma komt. Koppel daarvoor plaatsen, musea en verblijven met `ligt-in` aan de stad.
 
 ## Bijlage
 
@@ -153,9 +177,9 @@ Relaties: `ligt-in`, `gepland-op`, `overnachting` (dag → verblijf), `hoort-bij
 
 Relaties: `maakte` (persoon → werk/gebouw, `attrs.rol`), `opdrachtgever-van`, `hangt-in` (werk → museum/gebouw), `leerling-van`, `beinvloed-door`, `illustreert` (werk → idee/stroming), `behoort-tot` (→ stroming/periode), `beeldt-af`, `tijdens` (gebeurtenis → periode), `werkte-in`.
 
-### Route (gepland, nog niet in 1.2)
+### Route (gepland, nog niet in 1.3)
 
-Voor bv. een fietstocht: types `etappe` en `track` (GPX als bijlage), relaties `start-in`, `eindigt-in`, `volgt-op`, en een kaart- en hoogteprofielweergave. Komt als een volgende minor-versie (1.3 of later).
+Voor bv. een fietstocht: types `etappe` en `track` (GPX als bijlage), relaties `start-in`, `eindigt-in`, `volgt-op`, en een kaart- en hoogteprofielweergave. Komt als een volgende minor-versie (1.4 of later).
 
 ## Versies en compatibiliteit
 
@@ -166,8 +190,8 @@ Voor bv. een fietstocht: types `etappe` en `track` (GPX als bijlage), relaties `
 
 ## Hoe de app dit toont
 
-- **Start**: de reisdag van vandaag (of de eerstvolgende) als compact overzicht, snelknoppen, het verblijf en alle musea en gebouwen (★ = `priority: 1`).
-- **Fiche**: bovenaan de kerngegevens die de app uit velden én relaties samenstelt (maker, datering, te zien in + zaal, ligt in, opdrachtgever, stroming), dan "Waarom?", codes, documenten, en bij een museum of gebouw de lijst **Te zien** met per werk maker, datering, zaal en waarom.
+- **Start**: de reisdag van vandaag (of de eerstvolgende) als compact overzicht, snelknoppen, het verblijf, de steden met uitleg en alle musea en gebouwen (★ = `priority: 1`).
+- **Fiche**: bovenaan de kerngegevens die de app uit velden én relaties samenstelt (maker, datering, te zien in + zaal, ligt in, opdrachtgever, stroming), dan "Waarom?", codes, documenten, en bij een museum of gebouw de lijst **Te zien** met per werk maker, datering en waarom, gegroepeerd volgens `plek` (vleugel, verdieping, zaal, ...).
 - **Verblijf of boeking**: alle kenmerken, gemaskeerde referenties, QR-codes en de PDF-bevestigingen.
 
 ## Voor wie een reisbestand maakt (bv. een skill)

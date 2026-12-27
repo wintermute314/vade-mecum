@@ -1,4 +1,6 @@
 // Lichte opmaak → HTML. Expliciete [[id]]-links, automatische naamlinks, **vet**, *cursief*, lijsten, koppen.
+// Alle uitleg van een fiche samen: eerst de geschiedenis van de plek (`history`, sinds schema 1.3), dan `text`.
+export const fullText = (e) => [e.history, e.text].filter(Boolean).join('\n\n');
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function renderText(text, graph, selfId) {
@@ -88,7 +90,7 @@ export function speechParts(entity, { makers = '', when = '', nameOf = () => nul
     .replace(/\*+/g, '').replace(/★/g, '').replace(/\s·\s/g, ', ')
     .replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim());
   const dot = (s) => (s && !/[.?!:…]["”]?$/.test(s) ? s + '.' : s);
-  const text = splitRoute(entity.text).body;
+  const text = splitRoute(fullText({ history: entity.history && '## Geschiedenis\n' + entity.history.replace(/^\s*## Geschiedenis\s*\n/, ''), text: entity.text })).body;
   return [
     dot(clean([entity.name, makers, when.replace(/^ca\.\s*/, 'rond ')].filter(Boolean).join(', '))),
     dot(clean(entity.why || entity.summary || '')),
