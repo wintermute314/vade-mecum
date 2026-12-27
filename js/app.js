@@ -8,7 +8,7 @@ import { placeOf, groupWorks } from './indeling.js';
 import { validateTrip } from './validate.js';
 import { migrate } from './migrate.js';
 
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.6.1';
 const LS_ACTIVE = 'reisapp.active', LS_TODAY = 'reisapp.today', LS_SIZE = 'reisapp.size';
 let installPrompt = null;
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -644,14 +644,14 @@ function photoGrid(works) {
     const badge = [nr, s && '★'].filter(Boolean).join(' ');
     return `<a class="pcell" href="#/e/${encodeURIComponent(e.id)}"><span class="pic"><span class="ph" aria-hidden="true">${icon(e)}</span>${pa ? `<img ${pa} alt="" loading="lazy">` : ''}${badge ? `<span class="pnum${s ? ' star' : ''}">${badge}</span>` : ''}</span><span class="pnm">${esc(e.name)}</span>${path.length ? `<span class="ppl">${esc(path[path.length - 1])}</span>` : ''}</a>`;
   }).join('');
-  return section("Overzicht in foto's", `<p class="muted small pgrid-tip">Tik op een foto voor de uitleg.${anyStar ? ' ★ = zeker zien.' : ''}</p><div class="pgrid">${cells}</div>`);
+  return section("Overzicht in foto's", `<p class="muted small pgrid-tip">Tik op een foto voor de uitleg.${ordered[0].place.nr ? ' De nummers volgen de looproute.' : ''}${anyStar ? ' ★ = zeker zien.' : ''}</p><div class="pgrid">${cells}</div>`);
 }
 
 // "Te zien": per vleugel, verdieping, zaal… voor zover dat bekend is, anders één lijst op prioriteit.
 function worksList(inFile, byPriority) {
   if (!inFile.length) return '';
   const groups = groupWorks(inFile);
-  const body = groups ? groups.map(g => `<div class="grp"><h3 class="grp-h">${esc(g.name)} <span class="muted">${g.count}</span></h3>${g.rooms.map(r =>
+  const body = groups ? groups.map(g => `<div class="grp"><h3 class="grp-h">${esc(g.name)} <span class="muted">${g.count} ${g.count === 1 ? 'werk' : 'werken'}</span></h3>${g.rooms.map(r =>
     `${r.name ? `<h4 class="grp-r">${esc(r.name)}</h4>` : ''}${r.works.map(w => workCard(w.entity, w.rel, w.place)).join('')}`).join('')}</div>`).join('')
     : byPriority.map(w => workCard(w.entity, w.rel)).join('');
   return section(`Te zien (${inFile.length})`, body);
