@@ -1,7 +1,7 @@
 {
   "$comment": "Machineleesbare schemabeschrijving van een reisdatabase (reisdb). Zie SCHEMA.md voor uitleg en regels.",
   "format": "reisdb",
-  "schemaVersion": "1.2",
+  "schemaVersion": "1.3",
   "modules": {
     "kern": {
       "version": "1.0",
@@ -61,7 +61,8 @@
                             "attrs": { "rol": "bv. architect, toegeschreven, met atelier" } },
         "opdrachtgever-van": { "label": "opdrachtgever van", "inverse": "opdrachtgever", "from": ["persoon"], "to": ["werk", "gebouw"] },
         "hangt-in":       { "label": "hangt in",          "inverse": "collectie",          "from": ["werk"], "to": ["museum", "gebouw", "locatie"],
-                            "attrs": { "zaal": "tekst" } },
+                            "attrs": { "plek": "lijst teksten van groot naar klein, wat bekend is: vleugel, verdieping, afdeling, zaal, ... (sinds 1.3)",
+                                       "nr": "getal: volgnummer in de looproute (sinds 1.3)", "zaal": "tekst (ouder; gebruik plek)" } },
         "leerling-van":   { "label": "leerling van",      "inverse": "leermeester van",    "from": ["persoon"], "to": ["persoon"] },
         "beinvloed-door": { "label": "beïnvloed door",    "inverse": "beïnvloedde",        "from": ["persoon", "werk", "stroming"], "to": ["persoon", "werk", "stroming"] },
         "illustreert":    { "label": "illustreert",       "inverse": "geïllustreerd door", "from": ["werk", "gebouw"], "to": ["stroming", "gebeurtenis", "persoon"] },
@@ -81,6 +82,7 @@
     "why": "waarom dit in de reis zit",
     "priority": "1 moet, 2 graag, 3 als er tijd is",
     "text": "lichte opmaak, [[id]]-links, namen worden automatisch link",
+    "history": "korte geschiedenis van een bezochte plek (stad, klooster, kerk, ...), los van text (sinds 1.3)",
     "attrs": "object met kenmerken",
     "when": "{start, end} ISO-datum of jaartal",
     "circa": "boolean",
@@ -97,7 +99,7 @@
   "plannedModules": {
     "route": {
       "label": "Route",
-      "description": "Gepland voor bv. een fietstocht: GPX-tracks (als bijlage), etappes, hoogteprofiel en kaart. Wordt toegevoegd als een volgende minor-versie (1.3 of later) zonder bestaande bestanden te breken."
+      "description": "Gepland voor bv. een fietstocht: GPX-tracks (als bijlage), etappes, hoogteprofiel en kaart. Wordt toegevoegd als een volgende minor-versie (1.4 of later) zonder bestaande bestanden te breken."
     }
   }
 }

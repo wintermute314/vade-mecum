@@ -37,6 +37,7 @@
         "aliases": { "type": "array", "items": { "type": "string" } },
         "summary": { "type": "string" },
         "text": { "type": "string" },
+        "history": { "type": "string" },
         "attrs": { "type": "object" },
         "when": { "type": "object", "properties": { "start": { "$ref": "#/$defs/isoish" }, "end": { "$ref": "#/$defs/isoish" } } },
         "circa": { "type": "boolean" },

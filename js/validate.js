@@ -55,6 +55,7 @@ export function validateTrip(data, schema) {
       if (!e.when || !DATE.test(e.when.start || '')) err(`${where}: een dag heeft when.start als JJJJ-MM-DD nodig.`);
       else if (t.start && t.end && (e.when.start < t.start || e.when.start > t.end)) warn(`${where}: datum ${e.when.start} valt buiten de reis.`);
     }
+    if (e.history != null && typeof e.history !== 'string') err(`${where}: history moet tekst zijn.`);
     if (e.geo && (typeof e.geo.lat !== 'number' || typeof e.geo.lng !== 'number')) err(`${where}: geo heeft numerieke lat en lng nodig.`);
     if (e.geo?.radius != null && !(e.geo.radius > 0)) err(`${where}: geo.radius moet een getal in meter zijn.`);
     if (e.priority != null && ![1, 2, 3].includes(e.priority)) err(`${where}: priority moet 1, 2 of 3 zijn.`);
@@ -66,7 +67,7 @@ export function validateTrip(data, schema) {
       if (typeof e.image !== 'object' || !/^https:\/\//.test(e.image.url || '')) err(`${where}: image heeft een url nodig die met https:// begint.`);
       else if (!e.image.author || !e.image.license) warn(`${where}: foto zonder ${!e.image.author ? 'author' : 'license'}; vrije licenties vragen een naamsvermelding.`);
     }
-    for (const m of String(e.text || '').matchAll(/\[\[([^\]|]+)(\|[^\]]*)?\]\]/g)) {
+    for (const m of [e.history, e.text].filter(Boolean).join('\n').matchAll(/\[\[([^\]|]+)(\|[^\]]*)?\]\]/g)) {
       if (!(data.entities || []).some(x => x && x.id === m[1].trim())) warn(`${where}: link [[${m[1]}]] verwijst naar een onbekende id.`);
     }
   }
@@ -75,6 +76,8 @@ export function validateTrip(data, schema) {
     if (!r || !r.from || !r.to || !r.type) { err(`${where}: from, type en to zijn verplicht.`); continue; }
     if (!ids.has(r.from)) err(`${where}: "${r.from}" bestaat niet.`);
     if (!ids.has(r.to)) err(`${where}: "${r.to}" bestaat niet.`);
+    if (r.attrs?.plek != null && ![r.attrs.plek].flat().every(p => typeof p === 'string' && p.trim())) err(`${where}: plek moet een lijst teksten zijn, van groot naar klein.`);
+    if (r.attrs?.nr != null && !(Number.isInteger(r.attrs.nr) && r.attrs.nr > 0)) err(`${where}: nr moet een geheel getal vanaf 1 zijn.`);
     if (!relationTypes[r.type]) warn(`${where}: onbekend relatietype "${r.type}".`);
   }
   const seenAtt = new Set();

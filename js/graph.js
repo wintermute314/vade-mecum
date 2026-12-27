@@ -1,5 +1,6 @@
 // De reis als graph in het geheugen: knopen (entiteiten), pijlen (relaties), zoekindex en naamherkenning.
 import { typeRegistry } from './validate.js';
+import { fullText } from './text.js';
 
 export const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -125,7 +126,7 @@ export class Graph {
     this.nameRe = sorted.length ? new RegExp('(?<![\\p{L}\\p{N}])(' + sorted.map(escRe).join('|') + ')(?![\\p{L}\\p{N}])', 'gu') : null;
     // vermeldingen voor "vermeld in"
     for (const e of this.entities) {
-      const t = e.text || '';
+      const t = fullText(e);
       for (const m of t.matchAll(/\[\[([^\]|]+)/g)) this.addMention(m[1].trim(), e.id);
       if (this.nameRe) for (const m of t.matchAll(this.nameRe)) this.addMention(this.nameToId.get(m[1]), e.id);
     }
@@ -143,7 +144,7 @@ export class Graph {
       return {
         e,
         name: fold([e.name, ...(e.aliases || [])].join(' | ')),
-        body: fold([e.summary, e.why, e.text, attrs, (e.tags || []).join(' '), e.address, this.typeDef(e.type).label].join(' ')),
+        body: fold([e.summary, e.why, fullText(e), attrs, (e.tags || []).join(' '), e.address, this.typeDef(e.type).label].join(' ')),
       };
     });
   }
@@ -165,7 +166,7 @@ export class Graph {
   }
   snippet(e, q) {
     const terms = fold(q).split(/\s+/).filter(Boolean);
-    const text = (e.text || '').replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, (_, id) => this.get(id.trim())?.name || id).replace(/[*#]/g, '');
+    const text = fullText(e).replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, (_, id) => this.get(id.trim())?.name || id).replace(/[*#]/g, '');
     const f = fold(text);
     for (const t of terms) {
       const i = f.indexOf(t);

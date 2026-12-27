@@ -240,3 +240,10 @@ body.is-reading main { padding-bottom: calc(var(--tab-h) + var(--safe-b) + 88px)
 .ibtn.read.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .toolbar.compact .lbl { display: none; }
 .toolbar.compact .btn.tb { width: 48px; min-height: 48px; padding: 0; border-radius: 24px; font-size: 1.3rem; }
+
+/* Werken per vleugel, verdieping, zaal… De grote kop blijft staan tijdens het scrollen. */
+.grp-h { position: sticky; top: var(--top-h); z-index: 4; background: var(--bg); margin: 1rem 0 .3rem; padding: 6px 0; border-bottom: 2px solid var(--accent); }
+.grp-h .muted { font-weight: 400; font-size: .9rem; }
+.grp-r { font-size: .95rem; color: var(--accent); margin: .8rem 0 .35rem; }
+.wnr { display: inline-block; min-width: 1.6em; padding: 0 .35em; text-align: center; border-radius: 1em; background: var(--soft); font-size: .88em; }
+.ppl { display: block; font-size: .72rem; color: var(--muted); line-height: 1.25; }

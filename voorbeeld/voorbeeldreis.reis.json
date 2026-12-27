@@ -1,6 +1,6 @@
 {
  "format": "reisdb",
- "schemaVersion": "1.1",
+ "schemaVersion": "1.3",
  "modules": [
   "kern",
   "cultuur"
@@ -56,7 +56,7 @@
     "lat": 43.3188,
     "lng": 11.3308
    },
-   "text": "Siena was in de 13e en 14e eeuw een rijke bank- en handelsstad. Na de overwinning op Firenze bij Montaperti droeg de stad zich op aan de Maagd Maria, wat je in de kunst overal terugziet."
+   "history": "Siena was in de 13e en 14e eeuw een rijke bank- en handelsstad aan de pelgrimsweg naar Rome. In 1260 versloeg ze aartsrivaal Firenze bij Montaperti. De stad had zich vlak daarvoor opgedragen aan de Maagd Maria, wat je in de kunst overal terugziet.\n\n## Bloei en val\n\nVan 1287 tot 1355 bestuurden de Negen de stad. Onder hen kwamen het Palazzo Pubblico en de Campo er zoals je ze nu ziet. De pest van 1348 doodde een groot deel van de inwoners, en de geplande reusachtige uitbreiding van de Duomo bleef onafgewerkt. In 1555 gaf Siena zich over aan de troepen van keizer Karel V en Cosimo de' Medici. Daarna viel de groei stil, en daardoor bleef het middeleeuwse stadsbeeld bewaard."
   },
   {
    "id": "terzo-citta",
@@ -825,7 +825,10 @@
    "type": "hangt-in",
    "to": "museo-opera",
    "attrs": {
-    "zaal": "Sala di Duccio, 1e verdieping"
+    "plek": [
+     "1e verdieping",
+     "Sala di Duccio"
+    ]
    }
   },
   {
@@ -838,7 +841,10 @@
    "type": "hangt-in",
    "to": "palazzo-pubblico",
    "attrs": {
-    "zaal": "Sala del Mappamondo"
+    "plek": [
+     "1e verdieping",
+     "Sala del Mappamondo"
+    ]
    }
   },
   {
@@ -854,7 +860,10 @@
    "type": "hangt-in",
    "to": "palazzo-pubblico",
    "attrs": {
-    "zaal": "Sala del Mappamondo"
+    "plek": [
+     "1e verdieping",
+     "Sala del Mappamondo"
+    ]
    }
   },
   {
@@ -867,7 +876,10 @@
    "type": "hangt-in",
    "to": "palazzo-pubblico",
    "attrs": {
-    "zaal": "Sala dei Nove"
+    "plek": [
+     "1e verdieping",
+     "Sala dei Nove"
+    ]
    }
   },
   {

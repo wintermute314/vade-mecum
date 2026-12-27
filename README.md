@@ -17,6 +17,7 @@ index.html              app-schil, tabbalk, overlays
 css/app.css             mobiele opmaak, licht en donker
 js/app.js               routes (#/start, #/dag/…, #/e/…, #/gids, #/zoek, #/reizen) en schermen
 js/graph.js             de reis als graph in het geheugen: knopen, relaties in beide richtingen, zoekindex, naamherkenning
+js/indeling.js          werken in een museum groeperen per vleugel, verdieping, zaal, ... (wat bekend is)
 js/locatie.js           Waar zijn we?: dichtstbijzijnde fiches bij de positie van de telefoon
 js/voorlezen.js         voorlezen: ingesproken audio uit het reisbestand, of de stem van de telefoon
 js/text.js              tekstopmaak met [[id]]-links en automatische naamlinks
@@ -41,7 +42,7 @@ Het datamodel is een graph, maar er is geen graph-database nodig. Een reis heeft
 
 ## Schema en versies
 
-Zie [schema/SCHEMA.md](schema/SCHEMA.md). Kort: `schemaVersion` 1.x is altijd achterwaarts compatibel; een nieuwe module (zoals Route) komt erbij als een volgende minor-versie. Schema 1.1 voegde foto's van het web toe (zie "Foto's" in SCHEMA.md). Schema 1.2 voegde ingesproken uitleg (`audio`) en `geo.radius` toe. De app toont onbekende types en relaties algemeen in plaats van te weigeren.
+Zie [schema/SCHEMA.md](schema/SCHEMA.md). Kort: `schemaVersion` 1.x is altijd achterwaarts compatibel; een nieuwe module (zoals Route) komt erbij als een volgende minor-versie. Schema 1.1 voegde foto's van het web toe (zie "Foto's" in SCHEMA.md). Schema 1.2 voegde ingesproken uitleg (`audio`) en `geo.radius` toe. Schema 1.3 voegde `history` toe (geschiedenis van een plek), en `plek` en `nr` (waar een werk in een museum hangt). De app toont onbekende types en relaties algemeen in plaats van te weigeren.
 
 ## Lokaal draaien
 

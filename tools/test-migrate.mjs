@@ -29,7 +29,7 @@ assert.equal(r.from, sample.schemaVersion);
 assert.equal(r.data.schemaVersion, '3.0');
 assert.equal(r.data.migratedFrom, sample.schemaVersion);
 assert.equal(r.data.trip.titel, sample.trip.title);
-assert.equal(sample.schemaVersion, '1.1', 'origineel blijft ongewijzigd');
+assert.equal(sample.schemaVersion, '1.3', 'origineel blijft ongewijzigd');
 
 // 4. Een minor-versie (1.9) migreert niet en laadt in een oudere 1.x-app met hooguit een waarschuwing.
 r = migrate({ ...sample, schemaVersion: '1.9' }, 1);
@@ -52,5 +52,13 @@ assert.equal(noLic.errors.length, 0);
 assert.ok(noLic.warnings.some(w => w.includes('naamsvermelding')));
 assert.ok(withImg({ url: 'http://voorbeeld.be/x.jpg' }).errors.length > 0);
 assert.ok(withImg('bestaat-niet').errors.length > 0);
+
+// 7. Plaats in het museum (sinds 1.3): plek is een lijst teksten, nr een geheel getal.
+const withAttrs = (attrs) => { const d = JSON.parse(JSON.stringify(sample)); d.relations.find(r => r.type === 'hangt-in').attrs = attrs; return validateTrip(d, schema).errors.length; };
+assert.equal(withAttrs({ plek: ['Denon-vleugel', 'Zaal 711'], nr: 3 }), 0);
+assert.equal(withAttrs({ plek: 'Denon-vleugel' }), 0);
+assert.equal(withAttrs({ zaal: '3 ★ · A11' }), 0);
+assert.equal(withAttrs({ plek: [711] }), 1);
+assert.equal(withAttrs({ nr: '3 ★' }), 1);
 
 console.log('migratietests: alles ok');

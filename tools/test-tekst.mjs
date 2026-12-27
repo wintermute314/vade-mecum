@@ -24,4 +24,7 @@ assert.equal(stukken.join(' '), lang);
 assert.ok(stukken.length > 10 && stukken.every(s => s.length <= 220 && s.startsWith('Zin ')));
 assert.deepEqual(splitRoute('Over het huis.\r\n\r\n## Route\r\n- a\r\n\r\n## Later\r\nMeer.'), { route: '## Route\n- a', body: 'Over het huis.\n\n\n## Later\nMeer.' });
 assert.deepEqual(splitRoute(undefined), { route: '', body: '' });
+// Geschiedenis van een plek komt voor de tekst over het museum, met één kop.
+assert.deepEqual(speechParts({ name: 'San Marco', history: 'Een klooster uit de 13e eeuw.', text: 'Nu een museum.' }), ['San Marco.', 'Geschiedenis. Een klooster uit de 13e eeuw.', 'Nu een museum.']);
+assert.equal(speechParts({ name: 'N', history: '## Geschiedenis\n\nOud.' })[1], 'Geschiedenis. Oud.');
 console.log('voorleestekst: alles ok');

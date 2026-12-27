@@ -1,13 +1,14 @@
 // Vade Mecum — raamwerk. Hash-routes, geen build-stap, geen externe afhankelijkheden.
 import * as db from './db.js';
 import { Graph, fold, yearOf, dateOf, timeOf } from './graph.js';
-import { renderText, inline, esc, speechParts, splitRoute } from './text.js';
+import { renderText, inline, esc, speechParts, splitRoute, fullText } from './text.js';
 import * as voice from './voorlezen.js';
 import { nearest, position } from './locatie.js';
+import { placeOf, groupWorks } from './indeling.js';
 import { validateTrip } from './validate.js';
 import { migrate } from './migrate.js';
 
-export const APP_VERSION = '0.5.2';
+export const APP_VERSION = '0.6.0';
 const LS_ACTIVE = 'reisapp.active', LS_TODAY = 'reisapp.today', LS_SIZE = 'reisapp.size';
 let installPrompt = null;
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -152,6 +153,17 @@ function currentDay() {
   }
   return { day, note };
 }
+// Steden met uitleg (geschiedenis), in de volgorde waarin je er komt.
+function citiesWithText() {
+  const cities = graph.ofType('plaats').filter(p => (p.history || p.text) && /^stad$/i.test(p.attrs?.soort || ''));
+  if (cities.length < 2) return cities;
+  const perDay = graph.days().map(d => {
+    const ids = [...graph.program(d).map(p => p.entity.id), graph.stayFor(d)?.id].filter(Boolean);
+    return new Set(ids.flatMap(id => [id, ...graph.containers(id)]));
+  });
+  const first = (c) => { const i = perDay.findIndex(s => s.has(c.id)); return i < 0 ? perDay.length : i; };
+  return cities.map(c => [first(c), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
 function viewHome() {
   const { day, note } = currentDay();
   const days = graph.days();
@@ -167,6 +179,7 @@ function viewHome() {
   const byPrio = (a, b) => (a.priority || 9) - (b.priority || 9) || a.name.localeCompare(b.name);
   const sights = graph.entities.filter(e => ['museum', 'gebouw'].includes(e.type)).sort(byPrio);
   const stays = graph.ofType('verblijf');
+  const cities = citiesWithText();
   // Vijf knoppen op één rij: korte opschriften, zodat de letters ook bij "Extra groot" passen.
   const tiles = [
     ...(graph.entities.some(e => e.geo && e.type !== 'verblijf') ? [['📍', 'Waar?', '#/hier', 'Waar zijn we?']] : []),
@@ -176,6 +189,7 @@ function viewHome() {
   return `${installBox(false)}${dayCard}
     <div class="tiles">${tiles}</div>
     ${stays.length ? section('Verblijf', stays.map(s => link(s, `<span class="sm">${esc([fmtWhen(s), s.address].filter(Boolean).join(' · '))}</span>`)).join('')) : ''}
+    ${section(cities.length === 1 ? 'De stad' : 'Steden', cities.map(c => link(c)).join(''))}
     ${sights.length ? section('Musea en gebouwen', quick(sights)) : ''}`;
 }
 
@@ -363,8 +377,8 @@ function aiContext(e) {
   const sens = new Set(e.sensitive || []);
   for (const [k, v] of Object.entries(e.attrs || {})) if (!sens.has(k) && v !== '' && v != null) lines.push(`${cap(k)}: ${Array.isArray(v) ? v.join(', ') : v}`);
   if (e.why) lines.push(`Waarom in de reis: ${e.why}`);
-  if (e.text) {
-    let txt = e.text.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, (_, id) => graph.get(id.trim())?.name || id).replace(/[*#]/g, '');
+  if (e.text || e.history) {
+    let txt = fullText(e).replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, (_, id) => graph.get(id.trim())?.name || id).replace(/[*#]/g, '');
     if (txt.length > 1200) txt = txt.slice(0, 1200) + '…';
     lines.push('', txt);
   }
@@ -575,7 +589,7 @@ function facts(e) {
   if (makers.length) add(e.type === 'gebouw' ? 'Ontwerp' : 'Maker', makers.map(m => `<a class="ref" href="#/e/${encodeURIComponent(m.entity.id)}">${esc(m.entity.name)}</a>${m.rel.attrs?.rol ? ` <span class="muted">(${esc(m.rel.attrs.rol)})</span>` : ''}`).join(', '));
   add(['verblijf', 'boeking', 'restaurant', 'notitie'].includes(e.type) ? 'Wanneer' : 'Datering', e.type !== 'dag' && esc(fmtWhen(e)));
   const where = graph.related(e.id, 'hangt-in');
-  if (where.length) add('Te zien in', where.map(w => `<a class="ref" href="#/e/${encodeURIComponent(w.entity.id)}">${esc(w.entity.name)}</a>${w.rel.attrs?.zaal ? ` · ${esc(w.rel.attrs.zaal)}` : ''}`).join('<br>'));
+  if (where.length) add('Te zien in', where.map(w => `<a class="ref" href="#/e/${encodeURIComponent(w.entity.id)}">${esc(w.entity.name)}</a>${placeOf(w.rel).text ? ` · ${esc(placeOf(w.rel).text)}` : ''}`).join('<br>'));
   const inn = graph.related(e.id, 'ligt-in');
   if (inn.length) add('Ligt in', names(inn));
   const patron = graph.related(e.id, 'opdrachtgever-van', 'in');
@@ -603,44 +617,54 @@ function qrSvg(value) {
   } catch { return '<span class="muted">QR kon niet gemaakt worden</span>'; }
 }
 
-function workCard(entity, rel) {
+// In een lijst per zaal (`place` meegegeven) staat de zaal al in de kop en komt het routenummer voor de naam.
+function workCard(entity, rel, place) {
   const makers = graph.related(entity.id, 'maakte', 'in').map(m => m.entity.name).join(', ');
-  const sub = [makers, fmtWhen(entity), rel?.attrs?.zaal || entity.attrs?.zaal].filter(Boolean).join(' · ');
+  const sub = [makers, fmtWhen(entity), !place && placeOf(rel, entity).text].filter(Boolean).join(' · ');
   const pa = photoAttrs(entity);
   return `<a class="work${pa ? ' has-thumb' : ''}" href="#/e/${encodeURIComponent(entity.id)}">${pa ? `<img class="thumb" ${pa} alt="" loading="lazy">` : ''}<div class="w-b">
-    <div class="w-h"><span class="nm">${icon(entity)} ${esc(entity.name)}</span>${entity.priority ? `<span class="prio p${entity.priority}">${PRIO[entity.priority] || ''}</span>` : ''}</div>
+    <div class="w-h"><span class="nm">${place?.nr ? `<span class="wnr">${place.nr}</span>` : icon(entity)} ${esc(entity.name)}</span>${entity.priority ? `<span class="prio p${entity.priority}">${PRIO[entity.priority] || ''}</span>` : ''}</div>
     ${sub ? `<div class="sm">${esc(sub)}</div>` : ''}
     ${entity.why ? `<div class="why">${inline(entity.why, null)}</div>` : entity.summary ? `<div class="sm">${esc(entity.summary)}</div>` : ''}
   </div></a>`;
 }
 
 // Fotorooster: kleine foto's van alle werken in dit museum/gebouw; tik op een foto voor de uitleg.
-// Begint `zaal` met een routenummer ("3 ★ · A11"), dan staat dat op de foto; ★ of prioriteit 1 = zeker zien.
+// Een routenummer staat op de foto; ★ of prioriteit 1 = zeker zien. Onder de naam staat de zaal (of wat bekend is).
 function photoGrid(works) {
   if (works.filter(w => photoAttrs(w.entity)).length < 3) return '';
-  const nr = (w) => /^\s*(\d{1,3})\s*(★)?\s*(?:·|$)/.exec(w.rel.attrs?.zaal || '');
   // Met routenummers volgt het rooster de looproute; werken zonder nummer komen achteraan, op prioriteit.
-  const ordered = [...works].sort((a, b) => (nr(a) ? +nr(a)[1] : 1e4) - (nr(b) ? +nr(b)[1] : 1e4));
+  const ordered = works.map(w => ({ ...w, place: placeOf(w.rel, w.entity) })).sort((a, b) => (a.place.nr ?? 1e4) - (b.place.nr ?? 1e4));
   let anyStar = false;
   const cells = ordered.map(w => {
     const e = w.entity, pa = photoAttrs(e);
-    const m = nr(w);
-    const s = e.priority === 1 || !!(m && m[2]);
+    const { nr, star, path } = w.place;
+    const s = e.priority === 1 || star;
     anyStar = anyStar || s;
-    const badge = [m && m[1], s && '★'].filter(Boolean).join(' ');
-    return `<a class="pcell" href="#/e/${encodeURIComponent(e.id)}"><span class="pic"><span class="ph" aria-hidden="true">${icon(e)}</span>${pa ? `<img ${pa} alt="" loading="lazy">` : ''}${badge ? `<span class="pnum${s ? ' star' : ''}">${badge}</span>` : ''}</span><span class="pnm">${esc(e.name)}</span></a>`;
+    const badge = [nr, s && '★'].filter(Boolean).join(' ');
+    return `<a class="pcell" href="#/e/${encodeURIComponent(e.id)}"><span class="pic"><span class="ph" aria-hidden="true">${icon(e)}</span>${pa ? `<img ${pa} alt="" loading="lazy">` : ''}${badge ? `<span class="pnum${s ? ' star' : ''}">${badge}</span>` : ''}</span><span class="pnm">${esc(e.name)}</span>${path.length ? `<span class="ppl">${esc(path[path.length - 1])}</span>` : ''}</a>`;
   }).join('');
   return section("Overzicht in foto's", `<p class="muted small pgrid-tip">Tik op een foto voor de uitleg.${anyStar ? ' ★ = zeker zien.' : ''}</p><div class="pgrid">${cells}</div>`);
 }
 
+// "Te zien": per vleugel, verdieping, zaal… voor zover dat bekend is, anders één lijst op prioriteit.
+function worksList(inFile, byPriority) {
+  if (!inFile.length) return '';
+  const groups = groupWorks(inFile);
+  const body = groups ? groups.map(g => `<div class="grp"><h3 class="grp-h">${esc(g.name)} <span class="muted">${g.count}</span></h3>${g.rooms.map(r =>
+    `${r.name ? `<h4 class="grp-r">${esc(r.name)}</h4>` : ''}${r.works.map(w => workCard(w.entity, w.rel, w.place)).join('')}`).join('')}</div>`).join('')
+    : byPriority.map(w => workCard(w.entity, w.rel)).join('');
+  return section(`Te zien (${inFile.length})`, body);
+}
+
 // Uitleg over een museum of gebouw met werken: boven de werken, want daaronder vind je ze niet terug. Een lange tekst
 // staat dichtgeklapt, zodat de foto's dichtbij blijven. Wat open stond, blijft open als je terugkeert naar de fiche.
-const openAbout = new Set();
+const openAbout = new Map();   // sleutel → open of dicht, zoals je het achterliet
 const ABOUT = { museum: 'Over dit museum', gebouw: 'Over dit gebouw' };
-function aboutBlock(e, body) {
+function aboutBlock(e, body, title = ABOUT[e.type] || 'Uitleg', key = e.id, startOpen = false) {
   if (!body) return '';
-  const open = body.length < 400 || openAbout.has(e.id);
-  return `<details class="about" data-about="${esc(e.id)}"${open ? ' open' : ''}><summary>${ABOUT[e.type] || 'Uitleg'}</summary><div class="prose">${renderText(body, graph, e.id)}</div></details>`;
+  const open = openAbout.get(key) ?? (startOpen || body.length < 400);
+  return `<details class="about" data-about="${esc(key)}"${open ? ' open' : ''}><summary>${esc(title)}</summary><div class="prose">${renderText(body, graph, e.id)}</div></details>`;
 }
 
 function viewEntity(id) {
@@ -657,7 +681,7 @@ function viewEntity(id) {
     ...days.map(d => `<a class="chip on" href="#/dag/${encodeURIComponent(d.id)}">📅 ${shortDate(d.when.start)}</a>`),
     m && `<a class="btn sm tb" href="${esc(m)}" target="_blank" rel="noopener" aria-label="Kaart">🧭<span class="lbl"> Kaart</span></a>`,
     tel && `<a class="btn sm tb" href="tel:${esc(tel)}" aria-label="Bellen">📞<span class="lbl"> Bellen</span></a>`,
-    (e.audio || e.why || e.summary || e.text) && `<button class="ibtn read" data-read="${esc(e.id)}"></button>`,
+    (e.audio || e.why || e.summary || e.history || e.text) && `<button class="ibtn read" data-read="${esc(e.id)}"></button>`,
     e.attrs?.website && `<a class="ibtn" href="${esc(e.attrs.website)}" target="_blank" rel="noopener" aria-label="Website" title="Website">🌐</a>`,
     `<a class="ibtn" data-claude="${esc(e.id)}" href="${esc(claudeUrl(e))}" target="_blank" rel="noopener" aria-label="Vraag Claude" title="Vraag Claude">${ICON_CLAUDE}</a>`,
     `<button class="ibtn" data-gemini="${esc(e.id)}" aria-label="Vraag Gemini" title="Vraag Gemini">${ICON_GEMINI}</button>`,
@@ -668,9 +692,9 @@ function viewEntity(id) {
     const shown = sens.has(k) ? `<button class="reveal" data-val="${esc(val)}">tik om te tonen</button>` : inline(val, graph, e.id);
     return `<tr><th>${esc(cap(k))}</th><td>${shown}</td></tr>`;
   });
-  // "Te zien": werken in dit museum/gebouw, op prioriteit
-  const works = graph.related(e.id, 'hangt-in', 'in').sort((a, b) => (a.entity.priority || 9) - (b.entity.priority || 9));
-  const worksHtml = works.length ? section(`Te zien (${works.length})`, works.map(w => workCard(w.entity, w.rel)).join('')) : '';
+  const inFile = graph.related(e.id, 'hangt-in', 'in');
+  const works = [...inFile].sort((a, b) => (a.entity.priority || 9) - (b.entity.priority || 9));
+  const worksHtml = worksList(inFile, works);
   const about = splitRoute(e.text);
   const prose = works.length ? about.route : e.text;
   // Werken van een persoon
@@ -701,6 +725,7 @@ function viewEntity(id) {
     ${heroBlock(e)}
     ${factRows.length || attrRows.length ? `<table class="attrs">${[...factRows, ...attrRows].join('')}</table>` : ''}
     ${codeBlock(e)}
+    ${aboutBlock(e, e.history, 'Geschiedenis', e.id + '#geschiedenis', !works.length)}
     ${works.length ? aboutBlock(e, about.body) : ''}
     ${photoGrid(works)}
     ${attachList(e)}
@@ -862,7 +887,7 @@ function bindCommon() {
     try { await navigator.clipboard.writeText(b.dataset.val); toast('Getoond en gekopieerd'); } catch {}
   }));
   $main.querySelectorAll('[data-read]').forEach(b => { paintRead(b); b.addEventListener('click', () => readAloud(b.dataset.read)); });
-  $main.querySelectorAll('details[data-about]').forEach(d => d.addEventListener('toggle', () => { if (d.open) openAbout.add(d.dataset.about); else openAbout.delete(d.dataset.about); }));
+  $main.querySelectorAll('details[data-about]').forEach(d => d.addEventListener('toggle', () => { openAbout.set(d.dataset.about, d.open); }));
   $main.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openAttachment(b.dataset.open, false)));
   $main.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', () => openAttachment(b.dataset.save, true)));
   $main.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => {
