@@ -2,13 +2,14 @@
 import * as db from './db.js';
 import { Graph, fold, yearOf, dateOf, timeOf } from './graph.js';
 import { renderText, inline, esc, speechParts, splitRoute, fullText } from './text.js';
+import { webUrl, openableMime, isSecretKey } from './veilig.js';
 import * as voice from './voorlezen.js';
 import { nearest, position } from './locatie.js';
 import { placeOf, groupWorks, placeKey, inPlace } from './indeling.js';
 import { validateTrip } from './validate.js';
 import { migrate } from './migrate.js';
 
-export const APP_VERSION = '0.6.1';
+export const APP_VERSION = '0.6.2';
 const LS_ACTIVE = 'reisapp.active', LS_TODAY = 'reisapp.today', LS_SIZE = 'reisapp.size';
 let installPrompt = null;
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -57,7 +58,7 @@ function fmtWhen(e) {
 }
 const icon = (e) => graph.typeDef(e.type).icon || '•';
 function mapsUrl(e) {
-  if (e.maps) return e.maps;
+  if (webUrl(e.maps)) return webUrl(e.maps);
   if (e.geo) return `https://www.google.com/maps/search/?api=1&query=${e.geo.lat},${e.geo.lng}`;
   if (e.address) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.name + ', ' + e.address)}`;
   return null;
@@ -385,7 +386,7 @@ function aiContext(e) {
   const plain = (html) => html.replace(/<br>/g, '; ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
   for (const [k, v] of facts(e)) lines.push(`${k}: ${plain(v)}`);
   const sens = new Set(e.sensitive || []);
-  for (const [k, v] of Object.entries(e.attrs || {})) if (!sens.has(k) && v !== '' && v != null) lines.push(`${cap(k)}: ${Array.isArray(v) ? v.join(', ') : v}`);
+  for (const [k, v] of Object.entries(e.attrs || {})) if (!sens.has(k) && !isSecretKey(k) && v !== '' && v != null) lines.push(`${cap(k)}: ${Array.isArray(v) ? v.join(', ') : v}`);
   if (e.why) lines.push(`Waarom in de reis: ${e.why}`);
   if (e.text || e.history) {
     let txt = fullText(e).replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, (_, id) => graph.get(id.trim())?.name || id).replace(/[*#]/g, '');
@@ -433,8 +434,8 @@ function photoAttrs(e) {
   return '';
 }
 function credit(r) {
-  const lic = r.license ? (r.licenseUrl ? `<a href="${esc(r.licenseUrl)}" target="_blank" rel="noopener">${esc(r.license)}</a>` : esc(r.license)) : '';
-  const src = r.page ? `<a href="${esc(r.page)}" target="_blank" rel="noopener">${esc(r.source || 'bron')}</a>` : esc(r.source || '');
+  const lic = r.license ? (webUrl(r.licenseUrl) ? `<a href="${esc(webUrl(r.licenseUrl))}" target="_blank" rel="noopener">${esc(r.license)}</a>` : esc(r.license)) : '';
+  const src = webUrl(r.page) ? `<a href="${esc(webUrl(r.page))}" target="_blank" rel="noopener">${esc(r.source || 'bron')}</a>` : esc(r.source || '');
   return [r.author ? 'Foto: ' + esc(r.author) : '', lic, src].filter(Boolean).join(' · ');
 }
 // Verhouding van elke al getoonde foto: zo houdt de fiche bij Terug meteen plaats vrij en klopt de scrollpositie.
@@ -701,7 +702,7 @@ function viewEntity(id) {
     m && `<a class="btn sm tb" href="${esc(m)}" target="_blank" rel="noopener" aria-label="Kaart">🧭<span class="lbl"> Kaart</span></a>`,
     tel && `<a class="btn sm tb" href="tel:${esc(tel)}" aria-label="Bellen">📞<span class="lbl"> Bellen</span></a>`,
     (e.audio || e.why || e.summary || e.history || e.text) && `<button class="ibtn read" data-read="${esc(e.id)}"></button>`,
-    e.attrs?.website && `<a class="ibtn" href="${esc(e.attrs.website)}" target="_blank" rel="noopener" aria-label="Website" title="Website">🌐</a>`,
+    webUrl(e.attrs?.website) && `<a class="ibtn" href="${esc(webUrl(e.attrs.website))}" target="_blank" rel="noopener" aria-label="Website" title="Website">🌐</a>`,
     `<a class="ibtn" data-claude="${esc(e.id)}" href="${esc(claudeUrl(e))}" target="_blank" rel="noopener" aria-label="Vraag Claude" title="Vraag Claude">${ICON_CLAUDE}</a>`,
     `<button class="ibtn" data-gemini="${esc(e.id)}" aria-label="Vraag Gemini" title="Vraag Gemini">${ICON_GEMINI}</button>`,
   ].filter(Boolean).join('');
@@ -936,7 +937,11 @@ async function openAttachment(id, download) {
   const a = graph.attachments.get(id);
   const blob = await db.getFile(graph.trip.id, id);
   if (!blob) { toast('Bijlage niet gevonden. Importeer de reis opnieuw.'); return; }
-  const url = URL.createObjectURL(blob);
+  // Een geopende bijlage draait binnen de app. Een webpagina in een reisbestand zou zo alle reizen kunnen lezen: die wordt
+  // enkel bewaard, nooit geopend. Geldt ook voor bijlagen die al op de gsm stonden.
+  const mime = openableMime(a.mime);
+  if (!mime) download = true;
+  const url = URL.createObjectURL(new Blob([blob], { type: mime || 'application/octet-stream' }));
   if (!download && a.mime.startsWith('image/')) {
     const v = document.getElementById('viewer');
     v.querySelector('img').src = url; v.hidden = false; return;
@@ -946,12 +951,14 @@ async function openAttachment(id, download) {
   document.body.appendChild(el); el.click(); el.remove();
 }
 
-function confirmBox(msg, onYes) {
+function confirmBox(msg, onYes, { label = 'Verwijderen', onNo = () => {} } = {}) {
   const d = document.getElementById('confirm');
   d.querySelector('p').textContent = msg; d.hidden = false;
   const yes = d.querySelector('[data-yes]'), no = d.querySelector('[data-no]');
   const close = () => { d.hidden = true; yes.onclick = no.onclick = null; };
-  yes.onclick = () => { close(); onYes(); }; no.onclick = close;
+  yes.textContent = label;
+  yes.classList.toggle('danger', label === 'Verwijderen'); yes.classList.toggle('primary', label !== 'Verwijderen');
+  yes.onclick = () => { close(); onYes(); }; no.onclick = () => { close(); onNo(); };
 }
 
 // ---------- import ----------
@@ -974,7 +981,7 @@ async function readFile(f) {
   return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(f); });
 }
 // Een gekozen of gedeeld bestand importeren. Elke stap geeft bij een fout een duidelijke melding in plaats van niets te doen.
-async function importFile(f) {
+async function importFile(f, ask = false) {
   if (!f) return false;
   const name = f.name || 'Het bestand';
   if (!f.size) { showReport([`${name} is leeg (0 bytes). Vaak is het bestand nog niet helemaal gedownload, bv. uit Drive of WhatsApp. Open het eerst eens, of download het opnieuw, en probeer dan nog eens.`], [], 'Import mislukt', diag()); return false; }
@@ -983,9 +990,11 @@ async function importFile(f) {
   let text;
   try { text = await readFile(f); }
   catch (e) { showReport([`${name} kon niet gelezen worden. Staat het bestand nog in de cloud (Drive, OneDrive)? Download het dan eerst naar de gsm, of open het vanuit de app Bestanden.`], [], 'Import mislukt', diag(e)); return false; }
-  return importData(text, name);
+  return importData(text, name, ask);
 }
-async function importData(raw, sourceName) {
+const askImport = (msg) => new Promise(res => { document.getElementById('toast').hidden = true; confirmBox(msg, () => res(true), { label: 'Importeren', onNo: () => res(false) }); });
+// `ask`: eerst bevestiging vragen. Nodig voor gedeelde bestanden, want ook een website kan er een naar de app sturen.
+async function importData(raw, sourceName, ask = false) {
   let data;
   if (typeof raw === 'string') {
     const head = raw.replace(/^﻿/, '').trimStart().slice(0, 200);
@@ -994,11 +1003,17 @@ async function importData(raw, sourceName) {
     try { data = JSON.parse(raw.replace(/^﻿/, '')); }
     catch (e) { showReport([`${sourceName} is geen geldige JSON. Misschien is het bestand afgebroken of beschadigd bij het doorsturen; download het opnieuw.`, e.message], [], 'Import mislukt', diag()); return false; }
   } else data = raw;
-  if (data && data.format === 'vademecum-notities') { await importNotes(JSON.stringify(data)); return true; }
+  if (data && data.format === 'vademecum-notities') {
+    if (ask && !await askImport(`Notities importeren uit ${sourceName}?`)) return false;
+    await importNotes(JSON.stringify(data)); return true; }
   if (!data || data.format !== 'reisdb') { showReport([`${sourceName} is geen reisbestand van Vade Mecum (het veld "format" is niet "reisdb").`], [], 'Import mislukt', diag()); return false; }
   data = migrate(data, parseInt(schema.schemaVersion, 10)).data;
   const { errors, warnings } = validateTrip(data, schema);
   if (errors.length) { showReport(errors, warnings, 'Import mislukt', diag()); return false; }
+  if (ask) {
+    const old = await db.getTrip(data.trip.id).catch(() => null);
+    if (!await askImport(`Reis “${data.trip.title}” importeren?${old ? ` Ze vervangt “${old.trip.title}” op deze gsm. Je notities blijven staan.` : ''}`)) return false;
+  }
   const files = [];
   for (const a of data.attachments || []) {
     try { files.push([a.id, b64ToBlob(a.data || '', a.mime)]); }
@@ -1051,7 +1066,7 @@ async function takeShared() {
     const name = decodeURIComponent(r.headers.get('x-name') || 'gedeeld-bestand.reis.json');
     const blob = await r.blob();
     await c.delete('gedeeld-bestand');
-    await importFile(new File([blob], name, { type: blob.type }));
+    await importFile(new File([blob], name, { type: blob.type }), true);
   } catch (e) { showReport(['Het gedeelde bestand kon niet gelezen worden.'], [], 'Import mislukt', diag(e)); }
 }
 
@@ -1096,7 +1111,6 @@ async function start() {
     const f = ev.target.files[0]; ev.target.value = '';
     try { await importFile(f); } catch (e) { showReport(['Er liep iets onverwachts mis bij het importeren.'], [], 'Import mislukt', diag(e)); }
   });
-  await takeShared();
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { b.closest('.overlay').hidden = true; }));
   voice.onReading(showReading);
   document.querySelector('#reading [data-pause]').addEventListener('click', voice.toggle);
@@ -1107,7 +1121,8 @@ async function start() {
   const active = ls.get(LS_ACTIVE);
   if (active) await activate(active);
   if (!graph) { const trips = await db.listTrips(); if (trips.length) await activate(trips[0].id); }
-  render();
+  await render();
+  await takeShared();   // na het eerste scherm, want de app vraagt eerst of je het bestand wilt
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     // Is er een nieuwe versie geïnstalleerd, herlaad dan één keer zodat ze meteen zichtbaar is.
     const hadController = !!navigator.serviceWorker.controller;

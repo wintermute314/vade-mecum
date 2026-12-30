@@ -222,3 +222,5 @@ Een reisbestand moet je nooit opnieuw laten maken omdat de app veranderd is:
 ## Privacy
 
 Foto's van het web worden opgehaald bij hun bron (bv. upload.wikimedia.org); verder praat de app met geen enkele server. Het reisbestand kan boekingsnummers en documenten bevatten. Het wordt niet in de repository gezet en niet online geplaatst; de app bewaart het enkel in de browseropslag van de telefoon. Zet gevoelige sleutels in `sensitive`, dan worden ze gemaskeerd tot je erop tikt.
+
+Een reisbestand is invoer van buitenaf. De app opent daarom alleen bijlagen van het type PDF, afbeelding, audio of `text/plain` (al de rest kan je enkel bewaren), en `maps`, `website`, `page` en `licenseUrl` moeten met `https://` of `http://` beginnen. Een gedeeld bestand importeert ze pas na bevestiging.
