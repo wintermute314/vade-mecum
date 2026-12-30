@@ -2,6 +2,8 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
+<!-- Alleen scripts van de app zelf mogen draaien. De hash hoort bij het korte script hieronder; tools/test-veilig.mjs controleert hem. -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-Akey6iPwRk9wU5cCtWNCZQkF34zJa9W3+zwHddvyQuU='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7a3b2e">
 <meta name="description" content="Persoonlijke reisgids met dagschema, fiches en documenten, volledig offline.">

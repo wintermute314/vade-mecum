@@ -1,8 +1,8 @@
 // Service worker: app-schil offline beschikbaar. Reisgegevens staan in IndexedDB, niet in deze cache.
-const CACHE = 'vademecum-v0.6.1';
+const CACHE = 'vademecum-v0.6.2';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/db.js', 'js/graph.js', 'js/indeling.js', 'js/text.js', 'js/voorlezen.js', 'js/locatie.js', 'js/validate.js', 'js/migrate.js',
+  'js/app.js', 'js/db.js', 'js/graph.js', 'js/indeling.js', 'js/text.js', 'js/veilig.js', 'js/voorlezen.js', 'js/locatie.js', 'js/validate.js', 'js/migrate.js',
   'vendor/qrcode.js', 'schema/schema.json', 'voorbeeld/voorbeeldreis.reis.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];

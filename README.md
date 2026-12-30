@@ -21,6 +21,7 @@ js/indeling.js          werken in een museum groeperen per vleugel, verdieping, 
 js/locatie.js           Waar zijn we?: dichtstbijzijnde fiches bij de positie van de telefoon
 js/voorlezen.js         voorlezen: ingesproken audio uit het reisbestand, of de stem van de telefoon
 js/text.js              tekstopmaak met [[id]]-links en automatische naamlinks
+js/veilig.js            welke links en bijlagen uit een reisbestand toegelaten zijn
 js/db.js                IndexedDB: reizen, bijlagen, notities en foto's (Blob), lokaal op het toestel
 js/validate.js          controle van een reisbestand (browser én Node)
 js/migrate.js           migraties bij een toekomstige major-versie van het schema
