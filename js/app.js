@@ -9,7 +9,7 @@ import { placeOf, groupWorks, placeKey, inPlace } from './indeling.js';
 import { validateTrip } from './validate.js';
 import { migrate } from './migrate.js';
 
-export const APP_VERSION = '0.6.2';
+export const APP_VERSION = '0.7.0';
 const LS_ACTIVE = 'reisapp.active', LS_TODAY = 'reisapp.today', LS_SIZE = 'reisapp.size';
 let installPrompt = null;
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -406,9 +406,14 @@ const ICON_CLAUDE = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden
   [0, 22.5, 45, 67.5, 90, 112.5, 135, 157.5].map(a => `<line x1="12" y1="2.5" x2="12" y2="21.5" transform="rotate(${a} 12 12)"/>`).join('') + '</g></svg>';
 const ICON_GEMINI = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285F4"/><stop offset="1" stop-color="#9B72CB"/></linearGradient></defs>' +
   '<path fill="url(#gm)" d="M12 1.5C12.6 7.2 16.8 11.4 22.5 12C16.8 12.6 12.6 16.8 12 22.5C11.4 16.8 7.2 12.6 1.5 12C7.2 11.4 11.4 7.2 12 1.5Z"/></svg>';
-// Sprekend gezichtje met geluidsgolven: voorlezen. Tijdens het voorlezen wordt de knop een stopknop.
+// Sprekend gezichtje met geluidsgolven: voorlezen. Tijdens het voorlezen wordt de knop een pauzeknop.
 const ICON_READ = '<svg class="i-read" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M7.6 2.6C3.9 2.6 1.2 5.3 1.2 8.9c0 2.3 1 3.9 2.1 5.2.5.6.7 1.3.7 2.1v5.2h6.8v-2.6h1.7c1.1 0 1.8-.7 1.8-1.8v-1.3l-3.3-1 3.5-1.1-.1-1.3 1.4-.5c.4-.2.5-.5.3-.9L14.1 8.2C14 4.7 11.2 2.6 7.6 2.6zM10.3 7.4a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z"/><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path class="w1" d="M17.9 12.2q1.2 2 0 4"/><path class="w2" d="M20.4 10.3q2.3 3.9 0 7.8"/></g></svg>';
-const ICON_STOP = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>';
+const svgIcon = (body, size = 26) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${body}</svg>`;
+const ICON_STOP = svgIcon('<rect x="6" y="6" width="12" height="12" rx="1.5"/>');
+const ICON_PAUSE = svgIcon('<rect x="6" y="5" width="4.4" height="14" rx="1"/><rect x="13.6" y="5" width="4.4" height="14" rx="1"/>');
+const ICON_PLAY = svgIcon('<path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5a.8.8 0 0 0-1.2.7z"/>');
+// Pijl in een cirkel met "10" erin: 10 seconden terug, en gespiegeld voor vooruit.
+const skipIcon = (back) => svgIcon(`<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${back ? '' : ' transform="matrix(-1 0 0 1 24 0)"'}><path d="M12 4.2a8.4 8.4 0 1 1-8 5.9"/><path d="M14.8 1.2l-3.2 3 3.2 3"/></g><text x="12" y="15.9" text-anchor="middle" font-size="8.6" font-weight="700" font-family="system-ui, sans-serif">10</text>`, 32);
 const claudeUrl = (e) => 'https://claude.ai/new?q=' + encodeURIComponent(aiContext(e));
 
 // ---------- Notities ----------
@@ -775,15 +780,15 @@ function attButton(a, sub = '') {
 
 // ---------- Voorlezen ----------
 function paintRead(b) {
-  const on = voice.reading()?.id === b.dataset.read;
+  const r = voice.reading(), on = r?.id === b.dataset.read;
   b.classList.toggle('on', on);
-  b.innerHTML = on ? ICON_STOP : ICON_READ;
-  b.title = on ? 'Stop met voorlezen' : 'Lees voor';
+  b.innerHTML = !on ? ICON_READ : r.paused ? ICON_PLAY : ICON_PAUSE;
+  b.title = !on ? 'Lees voor' : r.paused ? 'Verder voorlezen' : 'Pauze';
   b.setAttribute('aria-label', b.title);
 }
 const makersOf = (e) => graph.related(e.id, 'maakte', 'in').map(m => m.entity.name).join(' en ');
 async function readAloud(id) {
-  if (voice.reading()?.id === id) { voice.stop(); return; }
+  if (voice.reading()?.id === id) { voice.toggle(); return; }
   const e = graph.get(id);
   const blob = e.audio && await db.getFile(graph.trip.id, e.audio);
   if (blob) {
@@ -792,19 +797,47 @@ async function readAloud(id) {
   const ok = await voice.speak({ id, title: e.name, parts: speechParts(e, { makers: makersOf(e), when: ['werk', 'gebouw'].includes(e.type) ? fmtWhen(e) : '', nameOf: (x) => graph.get(x)?.name }) });
   if (!ok) toast('Geen Nederlandse stem gevonden. Installeer ze via Instellingen › zoek “tekst-naar-spraak”.', 7000);
 }
-// Balk boven de tabs zolang er voorgelezen wordt: zo kun je verder bladeren en toch stoppen.
+// Balk boven de tabs zolang er voorgelezen wordt: zo kun je verder bladeren en toch pauzeren, spoelen of stoppen.
+const clock = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? `${h}:${String(m).padStart(2, '0')}` : m) + ':' + String(s % 60).padStart(2, '0'); };
+let readTimer = 0, dragging = false;
+function paintProgress() {
+  const bar = document.getElementById('reading'), range = bar.querySelector('input');
+  const { pos, total, approx } = voice.progress();
+  range.disabled = !total;
+  range.max = Math.max(1, Math.round(total));
+  if (!dragging) range.value = pos;
+  const at = dragging ? +range.value : pos;   // tijdens het slepen al tonen waar je uitkomt
+  const left = total ? `nog ${approx ? '± ' : ''}${clock(total - at)}` : '';
+  bar.querySelector('[data-elapsed]').textContent = clock(at);
+  bar.querySelector('[data-left]').textContent = left;
+  range.setAttribute('aria-valuetext', `${clock(at)}, ${left}`);
+}
 function showReading(r) {
   const bar = document.getElementById('reading');
   bar.hidden = !r;
   document.body.classList.toggle('is-reading', !!r);
+  clearInterval(readTimer);
   if (r) {
     const a = bar.querySelector('a');
-    a.href = '#/e/' + encodeURIComponent(r.id); a.innerHTML = ICON_READ + `<span>${esc(r.title)}</span>`;
-    bar.classList.toggle('paused', r.paused);
+    a.href = '#/e/' + encodeURIComponent(r.id); a.textContent = r.title;
     const p = bar.querySelector('[data-pause]');
-    p.hidden = r.kind !== 'audio'; p.textContent = r.paused ? '▶' : '⏸'; p.setAttribute('aria-label', r.paused ? 'Verder' : 'Pauze');
-  }
+    p.innerHTML = r.paused ? ICON_PLAY : ICON_PAUSE; p.setAttribute('aria-label', r.paused ? 'Verder' : 'Pauze');
+    paintProgress();
+    if (!r.paused) readTimer = setInterval(paintProgress, 250);
+  } else dragging = false;
   $main.querySelectorAll('[data-read]').forEach(paintRead);
+}
+function bindReading() {
+  const bar = document.getElementById('reading'), range = bar.querySelector('input');
+  voice.onReading(showReading);
+  bar.querySelector('[data-stop]').innerHTML = ICON_STOP;
+  bar.querySelector('[data-stop]').addEventListener('click', () => voice.stop());
+  bar.querySelector('[data-pause]').addEventListener('click', () => voice.toggle());
+  bar.querySelectorAll('[data-skip]').forEach(b => { b.innerHTML = skipIcon(+b.dataset.skip < 0); b.addEventListener('click', () => voice.skip(+b.dataset.skip)); });
+  range.addEventListener('input', () => { dragging = true; paintProgress(); });
+  range.addEventListener('change', () => { dragging = false; voice.seek(+range.value); });
+  // Sleep je terug naar het beginpunt, dan komt er geen 'change'.
+  for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) range.addEventListener(ev, () => setTimeout(() => { dragging = false; }, 50));
 }
 
 // ---------- Zoeken ----------
@@ -1112,9 +1145,7 @@ async function start() {
     try { await importFile(f); } catch (e) { showReport(['Er liep iets onverwachts mis bij het importeren.'], [], 'Import mislukt', diag(e)); }
   });
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { b.closest('.overlay').hidden = true; }));
-  voice.onReading(showReading);
-  document.querySelector('#reading [data-pause]').addEventListener('click', voice.toggle);
-  document.querySelector('#reading [data-stop]').addEventListener('click', voice.stop);
+  bindReading();
   window.addEventListener('hashchange', render);
   window.addEventListener('online', () => syncPhotos());
   window.addEventListener('scroll', () => scrollMem.set(location.hash, window.scrollY), { passive: true });

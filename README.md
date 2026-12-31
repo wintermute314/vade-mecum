@@ -19,7 +19,7 @@ js/app.js               routes (#/start, #/dag/…, #/e/…, #/gids, #/zoek, #/r
 js/graph.js             de reis als graph in het geheugen: knopen, relaties in beide richtingen, zoekindex, naamherkenning
 js/indeling.js          werken in een museum groeperen per vleugel, verdieping, zaal, ... (wat bekend is)
 js/locatie.js           Waar zijn we?: dichtstbijzijnde fiches bij de positie van de telefoon
-js/voorlezen.js         voorlezen: ingesproken audio uit het reisbestand, of de stem van de telefoon
+js/voorlezen.js         voorlezen: ingesproken audio uit het reisbestand, of de stem van de telefoon; pauzeren en spoelen
 js/text.js              tekstopmaak met [[id]]-links en automatische naamlinks
 js/veilig.js            welke links en bijlagen uit een reisbestand toegelaten zijn
 js/db.js                IndexedDB: reizen, bijlagen, notities en foto's (Blob), lokaal op het toestel
