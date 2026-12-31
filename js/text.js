@@ -79,6 +79,25 @@ export function sentences(part, max = 220) {
   }
   return out;
 }
+// Plan om vanaf een willekeurige zin voor te lezen (de stem van de telefoon kan zelf niet spoelen).
+// Elke zin kent haar plaats `at` in tekens, geteld over de hele tekst; `part` is de alinea.
+export function readingPlan(parts) {
+  const units = [];
+  let total = 0;
+  parts.forEach((p, part) => { for (const text of sentences(p, 1)) { units.push({ part, text, at: total }); total += text.length + 1; } });
+  return { units, total };
+}
+// Volgnummer van de zin waarin teken `pos` valt.
+export const unitAt = (plan, pos) => Math.max(0, plan.units.findLastIndex(u => u.at <= pos));
+// De stukken om vanaf zin `from` uit te spreken: zinnen van dezelfde alinea samen, tot hooguit `max` tekens.
+export function piecesFrom(plan, from, max = 220) {
+  const out = [];
+  for (const u of plan.units.slice(from)) {
+    const last = out[out.length - 1];
+    if (last && last.part === u.part && last.text.length + u.text.length < max) last.text += ' ' + u.text; else out.push({ ...u });
+  }
+  return out;
+}
 export function speechParts(entity, { makers = '', when = '', nameOf = () => null } = {}) {
   const clean = (s) => spoken(String(s)
     .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, (_, id) => nameOf(id.trim()) || id)
